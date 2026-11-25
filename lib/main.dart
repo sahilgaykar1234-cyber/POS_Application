@@ -3,21 +3,26 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-import 'core/auth/auth_gate.dart';
 import 'core/config/app_config.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_controller.dart';
 import 'package:pos_app/core/i18n/tr.dart';
+import 'core/widgets/splash_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  try {
-    await _startFirebase().timeout(const Duration(seconds: 20));
-  } catch (e) {
-    // Never leave a blank page: explain and offer a retry.
-    runApp(StartupErrorApp(error: e));
-    return;
-  }
+
+  // Build the init future but do NOT await it here — the SplashScreen will
+  // run animations in parallel and navigate when both are ready.
+  final initFuture = _initApp();
+
+  runApp(PosApp(initFuture: initFuture));
+}
+
+/// Full async initialisation: Firebase → Firestore settings → Theme → Language.
+/// Throws on hard failure so the splash can offer a retry.
+Future<void> _initApp() async {
+  await _startFirebase().timeout(const Duration(seconds: 20));
 
   // Offline cache. Settings can only be applied before Firestore is first
   // used; after a hot restart it is already running, so skip quietly.
@@ -30,8 +35,6 @@ void main() async {
     await ThemeController.instance.load();
   } catch (_) {}
   await LanguageController.instance.load();
-
-  runApp(const PosApp());
 }
 
 Future<void> _startFirebase() async {
@@ -99,7 +102,9 @@ class StartupErrorApp extends StatelessWidget {
 }
 
 class PosApp extends StatelessWidget {
-  const PosApp({super.key});
+  const PosApp({super.key, required this.initFuture});
+
+  final Future<void> initFuture;
 
   @override
   Widget build(BuildContext context) {
@@ -117,8 +122,8 @@ class PosApp extends StatelessWidget {
         locale: language.value.locale,
         supportedLocales: [for (final l in AppLanguage.values) l.locale],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
-        // Every role signs in here; AuthGate routes by server-assigned role.
-        home: const AuthGate(),
+        // Show the animated splash first; it navigates to AuthGate when ready.
+        home: SplashScreen(initFuture: initFuture),
       ),
     );
   }
