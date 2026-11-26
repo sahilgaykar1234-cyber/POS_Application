@@ -7,10 +7,18 @@ import '../theme/tokens.dart';
 import 'app_logo.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// SplashScreen — ~2.6s logo-only startup splash for Cafe POS.
+// SplashScreen — 2.4s logo-only startup splash for Cafe POS.
 //
-// Animates the new geometric AppLogo mark, product name, tagline, and
-// startup readiness bar in parallel with initFuture before AuthGate.
+// Timeline (single AnimationController, no extra packages):
+//   0.00–0.38  logo tile scales in (0.84 → 1.0) and fades up
+//   0.10–0.62  POS glyph strokes draw in sequence
+//   0.30–0.66  one soft halo pulse behind the tile
+//   0.44–0.76  product name rises out of a clipped mask
+//   0.62–0.90  tagline fades in
+//   0.90–1.00  short hold, then cross-fade into AuthGate
+//
+// The splash still waits for `initFuture` (Firebase etc.) and never navigates
+// before BOTH the animation and initialisation have finished.
 // ─────────────────────────────────────────────────────────────────────────────
 
 class SplashScreen extends StatefulWidget {
@@ -23,51 +31,41 @@ class SplashScreen extends StatefulWidget {
 }
 
 class _SplashScreenState extends State<SplashScreen>
-    with TickerProviderStateMixin, WidgetsBindingObserver {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 2600),
+    duration: const Duration(milliseconds: 2400),
   )..addStatusListener(_onStatus);
 
-  late final AnimationController _exitController = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 260),
+  late final Animation<double> _tileScale = CurvedAnimation(
+    parent: _controller,
+    curve: const Interval(0.0, 0.38, curve: Curves.easeOutCubic),
+  ).drive(Tween<double>(begin: 0.84, end: 1.0));
+
+  late final Animation<double> _tileOpacity = CurvedAnimation(
+    parent: _controller,
+    curve: const Interval(0.0, 0.22, curve: Curves.easeOut),
   );
 
-  late final Animation<double> _iconScale = CurvedAnimation(
+  late final Animation<double> _glyphDraw = CurvedAnimation(
     parent: _controller,
-    curve: const Interval(0.0, 0.45, curve: Curves.easeOutCubic),
-  ).drive(Tween<double>(begin: 0.88, end: 1.0));
-
-  late final Animation<double> _iconOpacity = CurvedAnimation(
-    parent: _controller,
-    curve: const Interval(0.0, 0.36, curve: Curves.easeOut),
+    curve: const Interval(0.10, 0.62, curve: Curves.easeInOut),
   );
 
-  late final Animation<double> _titleOpacity = CurvedAnimation(
+  late final Animation<double> _halo = CurvedAnimation(
     parent: _controller,
-    curve: const Interval(0.24, 0.62, curve: Curves.easeOut),
+    curve: const Interval(0.30, 0.66, curve: Curves.easeOutCubic),
   );
 
-  late final Animation<Offset> _titleOffset = CurvedAnimation(
+  late final Animation<double> _titleReveal = CurvedAnimation(
     parent: _controller,
-    curve: const Interval(0.24, 0.62, curve: Curves.easeOutCubic),
-  ).drive(Tween<Offset>(begin: const Offset(0, 10), end: Offset.zero));
+    curve: const Interval(0.44, 0.76, curve: Curves.easeOutCubic),
+  );
 
   late final Animation<double> _taglineOpacity = CurvedAnimation(
     parent: _controller,
-    curve: const Interval(0.42, 0.80, curve: Curves.easeOut),
+    curve: const Interval(0.62, 0.90, curve: Curves.easeOut),
   );
-
-  late final Animation<double> _progressBar = CurvedAnimation(
-    parent: _controller,
-    curve: const Interval(0.35, 0.95, curve: Curves.easeInOutCubic),
-  );
-
-  late final Animation<double> _exitOpacity = CurvedAnimation(
-    parent: _exitController,
-    curve: Curves.easeInOut,
-  ).drive(Tween<double>(begin: 1.0, end: 0.0));
 
   bool _initDone = false;
   bool _navigating = false;
@@ -83,7 +81,8 @@ class _SplashScreenState extends State<SplashScreen>
       final reduceMotion =
           MediaQuery.maybeOf(context)?.disableAnimations ?? false;
       if (reduceMotion) {
-        _controller.value = 0.85;
+        // Skip most of the motion; jump close to the end state.
+        _controller.value = 0.9;
       }
       _controller.forward();
     });
@@ -128,19 +127,22 @@ class _SplashScreenState extends State<SplashScreen>
     _navigate();
   }
 
-  Future<void> _navigate() async {
+  void _navigate() {
     if (!mounted || _navigating) return;
     if (_initError != null) {
       _showRetryDialog();
       return;
     }
     _navigating = true;
-    await _exitController.forward();
-    if (!mounted) return;
+    // Cross-fade into the existing AuthGate: no blank frame between routes.
     Navigator.of(context).pushReplacement(
       PageRouteBuilder<void>(
         pageBuilder: (_, _, _) => const AuthGate(),
-        transitionDuration: Duration.zero,
+        transitionsBuilder: (_, animation, _, child) => FadeTransition(
+          opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
+          child: child,
+        ),
+        transitionDuration: const Duration(milliseconds: 320),
         reverseTransitionDuration: Duration.zero,
       ),
     );
@@ -175,7 +177,6 @@ class _SplashScreenState extends State<SplashScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _controller.dispose();
-    _exitController.dispose();
     super.dispose();
   }
 
@@ -185,99 +186,110 @@ class _SplashScreenState extends State<SplashScreen>
     final palette = isDark ? Palette.dark : Palette.light;
     final shortestSide = MediaQuery.sizeOf(context).shortestSide;
     final logoSize = (shortestSide * 0.22).clamp(76.0, 104.0);
+    final haloRadius = BorderRadius.circular(logoSize * 0.27);
 
-    return AnimatedBuilder(
-      animation: _exitOpacity,
-      builder: (context, child) => Opacity(
-        opacity: _exitOpacity.value,
-        child: child,
-      ),
-      child: Scaffold(
-        backgroundColor: palette.canvas,
-        body: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 340),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    FadeTransition(
-                      opacity: _iconOpacity,
-                      child: ScaleTransition(
-                        scale: _iconScale,
-                        child: AppLogo.icon(
-                          size: logoSize,
-                          palette: palette,
+    return Scaffold(
+      backgroundColor: palette.canvas,
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 340),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: AnimatedBuilder(
+                animation: _controller,
+                builder: (context, _) {
+                  final halo = _halo.value;
+                  return Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // Logo tile + one-shot halo pulse (halo never affects
+                      // layout, so nothing can overflow or shift).
+                      SizedBox(
+                        width: logoSize,
+                        height: logoSize,
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            Positioned.fill(
+                              child: Opacity(
+                                opacity: ((1 - halo) * 0.22).clamp(0.0, 1.0),
+                                child: Transform.scale(
+                                  scale: 1.0 + 0.55 * halo,
+                                  child: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      borderRadius: haloRadius,
+                                      border: Border.all(
+                                        color: palette.primary,
+                                        width: 1.5,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            Positioned.fill(
+                              child: Opacity(
+                                opacity: _tileOpacity.value,
+                                child: Transform.scale(
+                                  scale: _tileScale.value,
+                                  child: AppLogo.icon(
+                                    size: logoSize,
+                                    palette: palette,
+                                    drawProgress: _glyphDraw.value,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 20),
-                    AnimatedBuilder(
-                      animation: _controller,
-                      builder: (context, child) => Opacity(
-                        opacity: _titleOpacity.value,
-                        child: Transform.translate(
-                          offset: _titleOffset.value,
-                          child: child,
-                        ),
-                      ),
-                      child: Text(
-                        AppConfig.appName,
-                        textAlign: TextAlign.center,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 28,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.4,
-                          color: palette.ink,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    FadeTransition(
-                      opacity: _taglineOpacity,
-                      child: Text(
-                        AppConfig.appTagline,
-                        textAlign: TextAlign.center,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500,
-                          color: palette.inkMuted,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-                    AnimatedBuilder(
-                      animation: _controller,
-                      builder: (context, _) {
-                        final progress = _initDone
-                            ? _progressBar.value
-                            : (_progressBar.value * 0.85).clamp(0.0, 0.85);
-                        return SizedBox(
-                          width: 128,
-                          height: 3,
-                          child: ClipRRect(
-                            borderRadius: Radii.controlR,
-                            child: LinearProgressIndicator(
-                              value: progress,
-                              backgroundColor: palette.border,
-                              valueColor: AlwaysStoppedAnimation<Color>(
-                                palette.primary,
+                      const SizedBox(height: 22),
+                      // Product name rises out of a clipped mask.
+                      ClipRect(
+                        child: FractionalTranslation(
+                          translation: Offset(0, 1.0 - _titleReveal.value),
+                          child: Opacity(
+                            opacity: _titleReveal.value.clamp(0.0, 1.0),
+                            child: Text(
+                              AppConfig.appName,
+                              textAlign: TextAlign.center,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 28,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -0.4,
+                                height: 1.2,
+                                color: palette.ink,
                               ),
                             ),
                           ),
-                        );
-                      },
-                    ),
-                  ],
-                ),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Opacity(
+                        opacity: _taglineOpacity.value,
+                        child: Transform.translate(
+                          offset: Offset(0, 6 * (1 - _taglineOpacity.value)),
+                          child: Text(
+                            AppConfig.appTagline,
+                            textAlign: TextAlign.center,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                              color: palette.inkMuted,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                },
               ),
             ),
           ),
