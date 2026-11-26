@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../auth/auth_gate.dart';
@@ -7,13 +9,13 @@ import '../theme/tokens.dart';
 import 'app_logo.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// SplashScreen — 2.4s logo-only startup splash for Cafe POS.
+// SplashScreen — 2.4s glow-sweep startup splash for Cafe POS.
 //
 // Timeline (single AnimationController, no extra packages):
-//   0.00–0.38  logo tile scales in (0.84 → 1.0) and fades up
-//   0.10–0.62  POS glyph strokes draw in sequence
-//   0.30–0.66  one soft halo pulse behind the tile
-//   0.44–0.76  product name rises out of a clipped mask
+//   0.00–0.32  logo tile scales in (0.82 → 1.0) and fades up
+//   0.08–0.66  soft radial halo pulses outward behind the tile
+//   0.18–0.70  a light band sweeps across the tile, then fades away
+//   0.42–0.78  product name rises out of a clipped mask
 //   0.62–0.90  tagline fades in
 //   0.90–1.00  short hold, then cross-fade into AuthGate
 //
@@ -39,27 +41,27 @@ class _SplashScreenState extends State<SplashScreen>
 
   late final Animation<double> _tileScale = CurvedAnimation(
     parent: _controller,
-    curve: const Interval(0.0, 0.38, curve: Curves.easeOutCubic),
-  ).drive(Tween<double>(begin: 0.84, end: 1.0));
+    curve: const Interval(0.0, 0.32, curve: Curves.easeOutCubic),
+  ).drive(Tween<double>(begin: 0.82, end: 1.0));
 
   late final Animation<double> _tileOpacity = CurvedAnimation(
     parent: _controller,
-    curve: const Interval(0.0, 0.22, curve: Curves.easeOut),
-  );
-
-  late final Animation<double> _glyphDraw = CurvedAnimation(
-    parent: _controller,
-    curve: const Interval(0.10, 0.62, curve: Curves.easeInOut),
+    curve: const Interval(0.0, 0.24, curve: Curves.easeOut),
   );
 
   late final Animation<double> _halo = CurvedAnimation(
     parent: _controller,
-    curve: const Interval(0.30, 0.66, curve: Curves.easeOutCubic),
+    curve: const Interval(0.08, 0.66, curve: Curves.easeOutCubic),
+  );
+
+  late final Animation<double> _sweep = CurvedAnimation(
+    parent: _controller,
+    curve: const Interval(0.18, 0.70, curve: Curves.easeInOut),
   );
 
   late final Animation<double> _titleReveal = CurvedAnimation(
     parent: _controller,
-    curve: const Interval(0.44, 0.76, curve: Curves.easeOutCubic),
+    curve: const Interval(0.42, 0.78, curve: Curves.easeOutCubic),
   );
 
   late final Animation<double> _taglineOpacity = CurvedAnimation(
@@ -200,28 +202,42 @@ class _SplashScreenState extends State<SplashScreen>
                 animation: _controller,
                 builder: (context, _) {
                   final halo = _halo.value;
+                  final sweep = _sweep.value;
+                  final glowAlpha = 0.5 * math.sin(math.pi * sweep);
+                  final sweepCenter = -0.5 + 2.0 * sweep;
                   return Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      // Logo tile + one-shot halo pulse (halo never affects
-                      // layout, so nothing can overflow or shift).
+                      // Halo and sweep are painted outside layout bounds, so
+                      // they never shift the logo or the text below it.
                       SizedBox(
                         width: logoSize,
                         height: logoSize,
                         child: Stack(
+                          alignment: Alignment.center,
                           clipBehavior: Clip.none,
                           children: [
-                            Positioned.fill(
-                              child: Opacity(
-                                opacity: ((1 - halo) * 0.22).clamp(0.0, 1.0),
-                                child: Transform.scale(
-                                  scale: 1.0 + 0.55 * halo,
+                            Opacity(
+                              opacity: ((1 - halo) * 0.85).clamp(0.0, 1.0),
+                              child: Transform.scale(
+                                scale: 0.8 + 0.9 * halo,
+                                child: SizedBox(
+                                  width: logoSize * 1.7,
+                                  height: logoSize * 1.7,
                                   child: DecoratedBox(
                                     decoration: BoxDecoration(
-                                      borderRadius: haloRadius,
-                                      border: Border.all(
-                                        color: palette.primary,
-                                        width: 1.5,
+                                      shape: BoxShape.circle,
+                                      gradient: RadialGradient(
+                                        colors: [
+                                          palette.primary.withValues(
+                                            alpha: 0.30,
+                                          ),
+                                          palette.primary.withValues(
+                                            alpha: 0.08,
+                                          ),
+                                          Colors.transparent,
+                                        ],
+                                        stops: const [0.0, 0.45, 1.0],
                                       ),
                                     ),
                                   ),
@@ -236,11 +252,37 @@ class _SplashScreenState extends State<SplashScreen>
                                   child: AppLogo.icon(
                                     size: logoSize,
                                     palette: palette,
-                                    drawProgress: _glyphDraw.value,
                                   ),
                                 ),
                               ),
                             ),
+                            if (glowAlpha > 0.01)
+                              Positioned.fill(
+                                child: ClipRRect(
+                                  borderRadius: haloRadius,
+                                  child: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      gradient: LinearGradient(
+                                        begin: Alignment(sweepCenter - 0.45, 0),
+                                        end: Alignment(sweepCenter + 0.45, 0),
+                                        colors: [
+                                          Colors.white.withValues(alpha: 0),
+                                          Colors.white.withValues(
+                                            alpha: glowAlpha,
+                                          ),
+                                          Colors.white.withValues(alpha: 0),
+                                        ],
+                                      ),
+                                      border: Border.all(
+                                        color: Colors.white.withValues(
+                                          alpha: glowAlpha * 0.6,
+                                        ),
+                                        width: 1,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
                           ],
                         ),
                       ),
