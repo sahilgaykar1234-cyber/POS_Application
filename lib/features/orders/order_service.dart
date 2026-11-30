@@ -156,6 +156,8 @@ class OrderService {
         'kitchenStatus': 'pending',
         'paymentStatus': 'pending',
         'hasNewItemsAdded': false,
+        'kitchenAckBatch': 0,
+        'kitchenBatch': 0,
         'createdByRole': ?createdByRole,
         'createdAt': FieldValue.serverTimestamp(),
         if (isTakeaway && pickupInMinutes != null)
@@ -222,7 +224,13 @@ class OrderService {
       }
     }
 
-    final items = _markNewItems(cart, existing.items);
+    final nextBatch = existing.kitchenBatch + 1;
+    final items = _markNewItems(
+      cart,
+      existing.items,
+      ackedBatch: existing.kitchenAckBatch,
+      nextBatch: nextBatch,
+    );
     final hasAnyNew = items.any(
       (e) => e['isNew'] == true && e['custom'] != true,
     );
@@ -278,6 +286,7 @@ class OrderService {
       'status': statusAfterEdit(existing.status, hasNewItems: hasAnyNew),
       'kitchenStatus': statusAfterEdit(existing.status, hasNewItems: hasAnyNew),
       'hasNewItemsAdded': hasAnyNew,
+      'kitchenBatch': hasAnyNew ? nextBatch : existing.kitchenBatch,
       // Items changed: any earlier discount must be re-applied at settle time.
       'discountType': FieldValue.delete(),
       'discountValue': FieldValue.delete(),
@@ -290,13 +299,19 @@ class OrderService {
     );
   }
 
-  /// Marks the lines that are new since [previous] (added qty or a new line)
-  /// so the kitchen and the manager can see exactly what came in with an edit.
-  /// A line still waiting to be acknowledged by the kitchen stays marked.
+  /// Marks the lines that are new since the last kitchen acknowledgment
+  /// (added qty or a new line) so the kitchen and the manager can see exactly
+  /// what came in with an edit. Genuinely added lines open the next batch and
+  /// get its number stamped; lines still pending from an earlier batch keep
+  /// their old batch. The kitchen clears a batch when it starts preparing /
+  /// gets the order ready, so a later addition is never mixed up with an
+  /// already-prepared one.
   List<Map<String, dynamic>> _markNewItems(
     List<Map<String, dynamic>> cart,
-    List<Map<String, dynamic>> previous,
-  ) {
+    List<Map<String, dynamic>> previous, {
+    required int ackedBatch,
+    required int nextBatch,
+  }) {
     String key(Map<String, dynamic> e) =>
         '${e['name']}\u0000${e['size'] ?? 'Standard'}\u0000${e['custom'] == true}';
     int qty(Map<String, dynamic> e) => ((e['qty'] ?? 1) as num).toInt();
@@ -316,17 +331,19 @@ class OrderService {
       for (final k in after.keys)
         if ((after[k] ?? 0) > (before[k] ?? 0)) k,
     };
-    return [
-      for (final e in cart)
-        {
-          ...e,
-          'isDone': e['isDone'] ?? false,
-          'isNew':
-              added.contains(key(e)) ||
-              (pendingNew.contains(key(e)) &&
-                  (after[key(e)] ?? 0) == (before[key(e)] ?? 0)),
-        },
-    ];
+    final result = <Map<String, dynamic>>[];
+    for (final e in cart) {
+      final k = key(e);
+      final isNew = added.contains(k) ||
+          (pendingNew.contains(k) && (after[k] ?? 0) == (before[k] ?? 0));
+      final m = <String, dynamic>{...e, 'isDone': e['isDone'] ?? false};
+      m['isNew'] = isNew;
+      if (isNew) {
+        m['newBatch'] = added.contains(k) ? nextBatch : (m['newBatch'] ?? nextBatch);
+      }
+      result.add(m);
+    }
+    return result;
   }
 
   /// Gives an order its sequential bill number if it doesn't have one yet
@@ -446,6 +463,21 @@ class OrderService {
             for (final e in items) {...e, 'isNew': false},
           ];
           update['hasNewItemsAdded'] = false;
+          final ackedBatch =
+              ((data['kitchenAckBatch'] ?? 0) as num?)?.toInt() ?? 0;
+          final pendingBatches = <int?>[
+            for (final e in items)
+              if (e['isNew'] == true)
+                ((e['newBatch'] ?? 0) as num?)?.toInt(),
+          ];
+          final newer = pendingBatches
+              .whereType<int?>()
+              .map((b) => b!)
+              .where((b) => b > ackedBatch)
+              .toList();
+          if (newer.isNotEmpty) {
+            update['kitchenAckBatch'] = newer.reduce((a, b) => a > b ? a : b);
+          }
         }
         tx.update(ref, update);
       });
