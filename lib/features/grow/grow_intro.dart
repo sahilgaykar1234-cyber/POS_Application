@@ -15,6 +15,10 @@ class GrowIntro {
   /// Tests switch the popup off (or on) without touching device storage.
   static bool? enabledOverride;
 
+  /// For now the popup shows on every app load. Set to false to show it
+  /// only once per person on each device.
+  static bool everyLoad = true;
+
   static String get _who => AuthService.instance.currentUser?.uid ?? 'anon';
   static String get _seenKey => 'grow_intro_seen_v1_$_who';
   static String get _openedKey => 'grow_tab_opened_v1_$_who';
@@ -22,6 +26,7 @@ class GrowIntro {
   /// True only when we know for sure it has not been shown yet.
   static Future<bool> shouldShowPopup() async {
     if (enabledOverride != null) return enabledOverride!;
+    if (everyLoad) return true;
     try {
       return !((await SharedPreferences.getInstance()).getBool(_seenKey) ?? false);
     } catch (_) {

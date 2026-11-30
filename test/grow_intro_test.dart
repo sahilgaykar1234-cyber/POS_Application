@@ -11,6 +11,13 @@ import 'layout_test.dart' show loadInter, sizes;
 
 void main() {
   setUpAll(loadInter);
+  tearDown(() => GrowIntro.everyLoad = true);
+
+  test('for now it shows on every load', () async {
+    SharedPreferences.setMockInitialValues({});
+    await GrowIntro.markPopupSeen();
+    expect(await GrowIntro.shouldShowPopup(), isTrue);
+  });
 
   Widget host(void Function(bool) onResult) => MaterialApp(
         theme: AppTheme.light(),
@@ -39,6 +46,7 @@ void main() {
   }
 
   testWidgets('Try it now returns true; then never shown again', (t) async {
+    GrowIntro.everyLoad = false;
     SharedPreferences.setMockInitialValues({});
     expect(await GrowIntro.shouldShowPopup(), isTrue);
     expect(await GrowIntro.showNewTag(), isTrue);
@@ -56,6 +64,7 @@ void main() {
   });
 
   testWidgets('Skip returns false and is remembered', (t) async {
+    GrowIntro.everyLoad = false;
     SharedPreferences.setMockInitialValues({});
     bool? result;
     await t.pumpWidget(host((r) => result = r));
