@@ -36,10 +36,13 @@ import 'startup_loading.dart';
 // ─────────────────────────────────────────────────────────────────────────────
 
 class SplashScreen extends StatefulWidget {
-  const SplashScreen({super.key, required this.init});
+  const SplashScreen({super.key, required this.init, this.app = const AuthGate()});
 
   /// Start-up work; called once, and again on every "Try again".
   final Future<void> Function() init;
+
+  /// Built under the splash once `init` succeeds (tests pass their own).
+  final Widget app;
 
   @override
   State<SplashScreen> createState() => _SplashScreenState();
@@ -103,6 +106,13 @@ class _SplashScreenState extends State<SplashScreen>
   int _statusStep = 0;
   Timer? _statusTimer;
 
+  /// Safety net: never hide the app behind the splash for too long. If a
+  /// startup screen (e.g. "Opening your cafe…") is still loading this long
+  /// after start-up, show it, so the user sees what is going on.
+  static const _maxWaitAfterInit = Duration(seconds: 12);
+  Timer? _maxWaitTimer;
+  bool _waitedTooLong = false;
+
   @override
   void initState() {
     super.initState();
@@ -151,6 +161,13 @@ class _SplashScreenState extends State<SplashScreen>
       error = e;
     }
     if (!mounted) return;
+    if (error == null && !_ready) {
+      _maxWaitTimer?.cancel();
+      _maxWaitTimer = Timer(_maxWaitAfterInit, () {
+        _waitedTooLong = true;
+        _scheduleReadyCheck();
+      });
+    }
     setState(() {
       _initDone = true;
       _initError = error;
@@ -191,7 +208,7 @@ class _SplashScreenState extends State<SplashScreen>
       _checkScheduled = false;
       if (!mounted || _ready) return;
       final appShown = _initError == null
-          ? StartupLoading.active.value == 0
+          ? StartupLoading.active.value == 0 || _waitedTooLong
           : _showError;
       if (_controller.isCompleted && _initDone && appShown) _finish();
     });
@@ -199,6 +216,7 @@ class _SplashScreenState extends State<SplashScreen>
   }
 
   void _finish() {
+    _maxWaitTimer?.cancel();
     _ready = true;
     StartupLoading.done = true;
     hideStartupSplash();
@@ -273,6 +291,7 @@ class _SplashScreenState extends State<SplashScreen>
     WidgetsBinding.instance.removeObserver(this);
     StartupLoading.active.removeListener(_scheduleReadyCheck);
     _statusTimer?.cancel();
+    _maxWaitTimer?.cancel();
     _exit.dispose();
     _controller.dispose();
     super.dispose();
@@ -287,7 +306,7 @@ class _SplashScreenState extends State<SplashScreen>
     final Widget app = _showError
         ? _buildError(palette)
         : (_initDone && _initError == null)
-            ? const AuthGate()
+            ? widget.app
             : ColoredBox(color: palette.canvas);
 
     return Stack(
