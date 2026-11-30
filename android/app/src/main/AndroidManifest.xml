@@ -1,4 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Needed by the release build to reach Firebase (Flutter's template
+         only adds it to the debug/profile builds). Without it the app stays
+         on the loading screen. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="BrandLift POS"
         android:name="${applicationName}"

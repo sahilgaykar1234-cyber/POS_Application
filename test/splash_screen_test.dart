@@ -48,4 +48,31 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Try again'), findsOneWidget);
   });
+
+  testWidgets('splash goes as soon as the first real screen shows', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.light(),
+      home: SplashScreen(init: () async {}, app: const Text('Login')),
+    ));
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect(find.text('BrandLift POS', findRichText: true), findsNothing);
+    expect(find.text('Login'), findsOneWidget);
+  });
+
+  testWidgets('a startup screen that never finishes is shown after 12s instead of hiding behind the splash', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.light(),
+      home: SplashScreen(init: () async {}, app: const StartupLoader(child: Text('Opening your cafe'))),
+    ));
+    await tester.pump(const Duration(seconds: 5));
+    expect(find.text('BrandLift POS', findRichText: true), findsOneWidget); // still waiting
+
+    await tester.pump(const Duration(seconds: 8)); // 13s: the 12s limit has passed
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 200)); // fade out
+    }
+    expect(find.text('BrandLift POS', findRichText: true), findsNothing);
+    expect(find.text('Opening your cafe'), findsOneWidget);
+  });
 }

@@ -242,7 +242,10 @@
           setTimeout(function () { el.textContent = messages[step]; el.classList.remove('out'); }, 250);
         }, 1800);
       }, 2300);
-      setTimeout(function () { fail('Timed out while starting'); }, 25000);
+      // Not on localhost: a `flutter run` debug build loads ~1400 scripts and
+      // normally takes far longer than this to draw its first frame.
+      var local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+      if (!local) setTimeout(function () { fail('Timed out while starting'); }, 25000);
     })();
   </script>
   <!-- Firebase JS SDK served from this site (normally FlutterFire loads it
