@@ -230,3 +230,9 @@ Future<Map<String, String>?> oauthPopup(String url, {Duration timeout = const Du
     web.window.removeEventListener('message', handler);
   }
 }
+
+/// A temporary address for [bytes] (e.g. to play a video just made).
+String objectUrl(Uint8List bytes, String mimeType) =>
+    web.URL.createObjectURL(web.Blob([bytes.toJS].toJS, web.BlobPropertyBag(type: mimeType)));
+
+void revokeObjectUrl(String url) => web.URL.revokeObjectURL(url);

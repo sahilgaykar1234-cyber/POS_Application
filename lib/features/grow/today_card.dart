@@ -24,6 +24,9 @@ import 'idea_history.dart';
 import 'poster_canvas.dart';
 import 'poster_editor_screen.dart';
 import 'poster_models.dart';
+import 'reel/reel_engine.dart';
+import 'reel/reel_script.dart';
+import '../../core/web/html_video.dart';
 import 'social_service.dart';
 import 'package:pos_app/core/i18n/tr.dart';
 
@@ -70,6 +73,10 @@ class _TodayMarketingCardState extends State<TodayMarketingCard> {
   int _shift = 0; // "next idea" browsing
   String? _busy; // what is running, shown on the button
   final Map<String, Uint8List?> _photos = {};
+
+  /// Reels already made today (idea id → video), so Post after Preview
+  /// doesn't record again.
+  final Map<String, RecordedVideo> _reels = {};
 
   DateTime get _now => widget.now ?? DateTime.now();
 
@@ -209,10 +216,27 @@ class _TodayMarketingCardState extends State<TodayMarketingCard> {
         ),
       ),
     );
+    final thumb = idea.format != IdeaFormat.reel
+        ? preview
+        : Stack(alignment: Alignment.center, children: [
+            preview,
+            Material(
+              color: Colors.black54,
+              shape: const CircleBorder(),
+              child: IconButton(
+                key: const Key('today-preview-reel'),
+                iconSize: 44,
+                color: Colors.white,
+                tooltip: tr('Preview reel'),
+                onPressed: _busy != null ? null : () => _previewReel(idea, settings, social, inputs),
+                icon: const Icon(Icons.play_arrow_rounded),
+              ),
+            ),
+          ]);
 
     final (formatIcon, formatLabel) = switch (idea.format) {
       IdeaFormat.post => (Icons.image_outlined, tr('Post')),
-      IdeaFormat.reel => (Icons.movie_outlined, tr('Reel (8 sec video)')),
+      IdeaFormat.reel => (Icons.movie_outlined, tr('Animated reel (10 sec)')),
       IdeaFormat.flyer => (Icons.print_outlined, tr('Counter flyer (print)')),
     };
     final details = Column(
@@ -271,7 +295,7 @@ class _TodayMarketingCardState extends State<TodayMarketingCard> {
               ),
             FilledButton.icon(
               key: const Key('today-post'),
-              onPressed: _busy != null ? null : () => _act(idea, settings, social),
+              onPressed: _busy != null ? null : () => _act(idea, settings, social, inputs),
               icon: _busy != null
                   ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                   : Icon(idea.format == IdeaFormat.flyer ? Icons.print_rounded : Icons.send_rounded, size: 18),
@@ -284,11 +308,11 @@ class _TodayMarketingCardState extends State<TodayMarketingCard> {
 
     return frame(wide
         ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            SizedBox(width: story ? 200 : 270, child: preview),
+            SizedBox(width: story ? 200 : 270, child: thumb),
             const SizedBox(width: Space.xl),
             Expanded(child: details),
           ])
-        : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [preview, const SizedBox(height: Space.md), details]));
+        : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [thumb, const SizedBox(height: Space.md), details]));
   }
 
   String _actionLabel(MarketingIdea idea, SocialStatus social) {
@@ -328,7 +352,31 @@ class _TodayMarketingCardState extends State<TodayMarketingCard> {
 
   String _fileName(MarketingIdea idea, String ext) => 'post-${ymd(idea.day)}-${idea.kind.name}.$ext';
 
-  Future<void> _act(MarketingIdea idea, BusinessSettings settings, SocialStatus social) async {
+  /// Makes (or reuses) today's animated reel for [idea].
+  Future<RecordedVideo?> _reel(MarketingIdea idea, BusinessSettings settings, PosterInputs inputs, {void Function(double)? onProgress}) async {
+    final cached = _reels[idea.id];
+    if (cached != null) return cached;
+    Uint8List? logo;
+    try {
+      if (settings.logoBase64 != null) logo = base64Decode(settings.logoBase64!);
+    } catch (_) {}
+    final script = ReelScript.fromRecipe(idea.recipe,
+        shopName: inputs.shopName, phone: settings.mobileNumber, photoCount: inputs.photos.length, hasLogo: logo != null);
+    final v = await makeReel(script, photos: inputs.photos, logo: logo, onProgress: onProgress);
+    if (v != null) _reels[idea.id] = v;
+    return v;
+  }
+
+  Future<void> _previewReel(MarketingIdea idea, BusinessSettings settings, SocialStatus social, PosterInputs inputs) async {
+    final post = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => _ReelPreviewDialog(make: (onProgress) => _reel(idea, settings, inputs, onProgress: onProgress), postLabel: _actionLabel(idea, social)),
+    );
+    if (post == true && mounted) await _act(idea, settings, social, inputs);
+  }
+
+  Future<void> _act(MarketingIdea idea, BusinessSettings settings, SocialStatus social, PosterInputs inputs) async {
     setState(() => _busy = tr('Preparing…'));
     try {
       final png = await _png();
@@ -347,7 +395,9 @@ class _TodayMarketingCardState extends State<TodayMarketingCard> {
       var mime = 'image/png';
       if (idea.format == IdeaFormat.reel) {
         setState(() => _busy = tr('Making your reel…'));
-        final video = await zoomVideo(png);
+        final video = await _reel(idea, settings, inputs, onProgress: (p) {
+          if (mounted) setState(() => _busy = tr('Making your reel… {0}%', [(p * 100).round()]));
+        });
         if (!mounted) return;
         if (video != null) {
           media = video.bytes;
@@ -436,6 +486,76 @@ class _TodayMarketingCardState extends State<TodayMarketingCard> {
       'body{display:flex;align-items:center;justify-content:center}'
       'img{width:100%;max-height:100%;object-fit:contain}'
       '</style></head><body><img src="data:image/png;base64,${base64Encode(png)}"></body></html>';
+}
+
+/// Makes the reel (about 10 seconds, shown with progress), then plays it.
+class _ReelPreviewDialog extends StatefulWidget {
+  const _ReelPreviewDialog({required this.make, required this.postLabel});
+  final Future<RecordedVideo?> Function(void Function(double) onProgress) make;
+  final String postLabel;
+
+  @override
+  State<_ReelPreviewDialog> createState() => _ReelPreviewDialogState();
+}
+
+class _ReelPreviewDialogState extends State<_ReelPreviewDialog> {
+  double _p = 0;
+  String? _url;
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.make((p) {
+      if (mounted) setState(() => _p = p);
+    }).then((v) {
+      if (!mounted) return;
+      setState(() {
+        if (v == null) {
+          _failed = true;
+        } else {
+          _url = objectUrl(v.bytes, v.mimeType);
+        }
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    final u = _url;
+    if (u != null) revokeObjectUrl(u);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return AlertDialog(
+      title: Text(tr('Your reel')),
+      content: SizedBox(
+        width: 300,
+        height: 500,
+        child: _failed
+            ? Center(child: Text(tr('This browser cannot make videos. Please use Chrome or Safari.'), textAlign: TextAlign.center))
+            : _url == null
+                ? Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      SizedBox(width: 64, height: 64, child: CircularProgressIndicator(value: _p == 0 ? null : _p, strokeWidth: 5)),
+                      const SizedBox(height: Space.lg),
+                      Text(tr('Making your reel… {0}%', [(_p * 100).round()]), style: const TextStyle(fontWeight: FontWeight.w600)),
+                      const SizedBox(height: Space.sm),
+                      Text(tr('Keep this screen open – about 10 seconds.'), textAlign: TextAlign.center, style: TextStyle(color: p.inkSubtle, fontSize: 13)),
+                    ],
+                  )
+                : ClipRRect(borderRadius: BorderRadius.circular(12), child: htmlVideo(_url!)),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context, false), child: Text(tr('Close'))),
+        if (_url != null) FilledButton(key: const Key('reel-post'), onPressed: () => Navigator.pop(context, true), child: Text(widget.postLabel)),
+      ],
+    );
+  }
 }
 
 /// Grow › Connected accounts: one-tap posting to Facebook & Instagram.

@@ -33,3 +33,7 @@ String? recordableVideoType() => null;
 Future<RecordedVideo?> zoomVideo(Uint8List png, {int seconds = 8, int fps = 30}) async => null;
 
 Future<Map<String, String>?> oauthPopup(String url, {Duration timeout = const Duration(minutes: 5)}) async => null;
+
+String objectUrl(Uint8List bytes, String mimeType) => '';
+
+void revokeObjectUrl(String url) {}
