@@ -46,7 +46,7 @@ class _ProductVideoDialog extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      tr('Cafe POS in {0}', [kProductVideoLength]),
+                      tr('BrandLift POS in {0}', [kProductVideoLength]),
                       style: TextStyle(color: p.surface, fontWeight: FontWeight.w700, fontSize: 15),
                     ),
                   ),

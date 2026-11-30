@@ -90,11 +90,10 @@ class ReceiptView extends StatelessWidget {
             const _Rule(),
 
             // Bill details
-            row('Bill No', r.billNo, style: base.copyWith(fontWeight: FontWeight.w700)),
-            row('Date', receiptDate(r.billTime)),
-            row(r.isTakeaway && r.tableNo.isEmpty ? 'Order' : 'Table', r.whereLabel),
-            if (r.customerName.isNotEmpty) row('Customer', r.customerName),
-            if (r.customerPhone.isNotEmpty) row('Mobile', r.customerPhone),
+            row('Bill No :', r.billNo, style: base.copyWith(fontWeight: FontWeight.w700)),
+            row('Date :', receiptDate(r.billTime)),
+            row(r.isTakeaway && r.tableNo.isEmpty ? 'Order :' : 'Table :', r.whereLabel),
+            row('Name :', r.customerName),
             const _Rule(),
 
             // Items
@@ -115,6 +114,8 @@ class ReceiptView extends StatelessWidget {
                         children: [
                           Text(l.variant.isEmpty ? l.name : '${l.name} (${l.variant})', style: base.copyWith(fontWeight: FontWeight.w600)),
                           Text('${l.qty} × ${receiptMoney(l.unitPrice)}', style: base.copyWith(color: _muted, fontSize: 12)),
+                          if (l.note.isNotEmpty)
+                            Text('Note: ${l.note}', style: base.copyWith(color: _muted, fontSize: 12, fontStyle: FontStyle.italic)),
                         ],
                       ),
                     ),

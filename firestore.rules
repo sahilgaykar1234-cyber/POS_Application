@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// Cafe POS — multi-tenant security rules.
+// BrandLift POS — multi-tenant security rules.
 //
 // Identity comes from Firebase Auth custom claims {role, cafeId}, which only
 // the backend (Cloud Functions / local admin script) can set. A user can never

@@ -5,53 +5,156 @@
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="Cafe POS - Point of Sale for Cafes &amp; Restaurants">
+  <meta name="description" content="BrandLift POS - Point of Sale for Cafes &amp; Restaurants">
 
   <!-- iOS meta tags & icons -->
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="Cafe POS">
+  <meta name="apple-mobile-web-app-title" content="BrandLift POS">
   <link rel="apple-touch-icon" href="favicon.png">
 
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
-  <title>Cafe POS</title>
+  <title>BrandLift POS</title>
   <link rel="manifest" href="manifest.json">
   <style>
     html, body { margin: 0; height: 100%; background: #F6F7F9; }
-    #cafepos-splash {
-      position: fixed; inset: 0; display: flex; flex-direction: column;
-      align-items: center; justify-content: center; gap: 14px; padding: 24px;
+
+    /* BrandLift splash — plays while the Flutter engine boots, mirroring the
+       Flutter SplashScreen timeline (2.4s), then hands off to the app. */
+    #brandlift-splash {
+      position: fixed; inset: 0; z-index: 9999;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center; padding: 24px;
+      background: #F6F7F9; color: #101828; text-align: center;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      color: #111827; text-align: center; box-sizing: border-box;
+      box-sizing: border-box; overflow: hidden;
     }
-    #cafepos-splash img { width: 64px; height: 64px; border-radius: 14px; }
-    #cafepos-splash .spin {
-      width: 26px; height: 26px; border-radius: 50%;
-      border: 3px solid #F3D9CC; border-top-color: #C2410C;
-      animation: cafepos-spin 0.9s linear infinite;
+    .bl-stage {
+      position: relative; width: clamp(76px, 22vmin, 104px); height: clamp(76px, 22vmin, 104px);
+      display: flex; align-items: center; justify-content: center; margin-bottom: 22px;
     }
-    #cafepos-splash .msg { font-size: 15px; color: #4B5563; max-width: 420px; line-height: 1.45; }
-    #cafepos-splash .err { display: none; font-size: 14px; color: #374151; max-width: 440px; line-height: 1.5; }
-    #cafepos-splash .err b { color: #B91C1C; }
-    #cafepos-splash .err ul { text-align: left; padding-left: 20px; margin: 10px 0; }
-    #cafepos-splash .err code { display: block; margin-top: 10px; font-size: 11px; color: #6B7280; word-break: break-word; }
-    #cafepos-splash button {
+    .bl-halo {
+      position: absolute; width: 170%; height: 170%; border-radius: 50%;
+      background: radial-gradient(circle, rgba(194,65,12,.30) 0%, rgba(194,65,12,.08) 45%, rgba(194,65,12,0) 70%);
+      opacity: .85; transform: scale(.8);
+      animation: bl-halo 2.4s ease-out forwards;
+    }
+    .bl-tile {
+      position: relative; width: 100%; height: 100%;
+      background: #D65826; border-radius: 27%;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 8px 24px rgba(214,88,38,.28);
+      opacity: 0; transform: scale(.82); overflow: hidden;
+      animation: bl-tile 2.4s cubic-bezier(.22,1,.36,1) forwards,
+                 bl-glow 1.8s ease-in-out 2.4s infinite;
+    }
+    .bl-tile img { width: 80%; height: 80%; object-fit: contain; }
+    .bl-sweep {
+      position: absolute; inset: 0;
+      background: linear-gradient(105deg, rgba(255,255,255,0) 32%, rgba(255,255,255,.62) 50%, rgba(255,255,255,0) 68%);
+      transform: translateX(-140%); opacity: 0;
+      animation: bl-sweep 2.4s ease-in-out forwards;
+    }
+    .bl-title { font-size: 28px; line-height: 1.2; letter-spacing: -.4px; overflow: hidden; }
+    .bl-title-in {
+      display: inline-block; opacity: 0; transform: translateY(110%);
+      animation: bl-title 2.4s cubic-bezier(.22,1,.36,1) forwards;
+    }
+    .bl-name1 { font-weight: 800; }
+    .bl-name2 { font-weight: 400; }
+    .bl-tagline {
+      margin-top: 6px; font-size: 13px; font-weight: 500; color: #344054;
+      opacity: 0; animation: bl-tagline 2.4s ease-out forwards;
+    }
+    @keyframes bl-tile {
+      0% { opacity: 0; transform: scale(.82); }
+      24% { opacity: 1; }
+      32%, 100% { opacity: 1; transform: scale(1); }
+    }
+    @keyframes bl-glow {
+      0%, 100% { box-shadow: 0 8px 24px rgba(214,88,38,.28); }
+      50% { box-shadow: 0 10px 36px rgba(214,88,38,.5); }
+    }
+    @keyframes bl-halo {
+      0%, 8% { opacity: .85; transform: scale(.8); }
+      66%, 100% { opacity: 0; transform: scale(1.7); }
+    }
+    @keyframes bl-sweep {
+      0%, 18% { opacity: 0; transform: translateX(-140%); }
+      44% { opacity: 1; }
+      70%, 100% { opacity: 0; transform: translateX(140%); }
+    }
+    @keyframes bl-title {
+      0%, 42% { opacity: 0; transform: translateY(110%); }
+      78%, 100% { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes bl-tagline {
+      0%, 62% { opacity: 0; transform: translateY(6px); }
+      90%, 100% { opacity: 1; transform: translateY(0); }
+    }
+    /* Loader under the tagline: shown after the intro until the app is ready.
+       A status chip with a spinner and short product messages. */
+    .bl-loader {
+      display: flex; align-items: center; gap: 10px;
+      width: 248px; max-width: 100%; box-sizing: border-box; margin-top: 30px;
+      padding: 9px 16px; border-radius: 999px;
+      background: #FFFFFF; border: 1px solid #EAECF0;
+      box-shadow: 0 1px 2px rgba(16,24,40,.05), 0 4px 12px rgba(16,24,40,.04);
+      opacity: 0; transform: translateY(6px);
+      animation: bl-fade-in .4s ease-out 2.3s forwards;
+    }
+    .bl-spinner {
+      flex: none; width: 14px; height: 14px; box-sizing: border-box; border-radius: 50%;
+      border: 2px solid rgba(214,88,38,.18); border-top-color: #D65826;
+      animation: bl-spin .8s linear infinite;
+    }
+    .bl-status {
+      flex: 1; min-width: 0; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      font-size: 13px; font-weight: 500; color: #475467; letter-spacing: -.1px;
+      transition: opacity .25s ease, transform .25s ease;
+    }
+    .bl-status.out { opacity: 0; transform: translateY(-4px); }
+    @keyframes bl-fade-in { to { opacity: 1; transform: translateY(0); } }
+    @keyframes bl-spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) {
+      .bl-tile, .bl-halo, .bl-sweep, .bl-title-in, .bl-tagline { animation: none !important; }
+      .bl-tile { opacity: 1; transform: none; }
+      .bl-title-in { opacity: 1; transform: none; }
+      .bl-tagline { opacity: 1; transform: none; }
+      .bl-halo, .bl-sweep { display: none; }
+      .bl-loader { opacity: 1; transform: none; animation: none !important; }
+      .bl-status { transition: none; }
+    }
+    /* Shown instead of an endless splash when the app cannot start. */
+    #brandlift-splash .bl-err { display: none; margin-top: 18px; font-size: 14px; color: #374151; max-width: 440px; line-height: 1.5; }
+    #brandlift-splash .bl-err b { color: #B91C1C; }
+    #brandlift-splash .bl-err ul { text-align: left; padding-left: 20px; margin: 10px 0; }
+    #brandlift-splash .bl-err code { display: block; margin-top: 10px; font-size: 11px; color: #6B7280; word-break: break-word; }
+    #brandlift-splash button {
       margin-top: 6px; padding: 12px 22px; border: 0; border-radius: 10px;
       background: #C2410C; color: #fff; font-size: 15px; font-weight: 600;
     }
-    @keyframes cafepos-spin { to { transform: rotate(360deg); } }
   </style>
 </head>
 <body>
-  <!-- Shown until the app draws its first frame, so the page is never blank.
-       If the app can't start, it explains why instead of staying white. -->
-  <div id="cafepos-splash">
-    <img src="favicon.png" alt="">
-    <div class="spin"></div>
-    <div class="msg" id="cafepos-msg">Loading Cafe POS…</div>
-    <div class="err" id="cafepos-err">
+  <!-- Shown until the app draws its first frame, so the page is never blank. -->
+  <div id="brandlift-splash">
+    <div class="bl-stage">
+      <div class="bl-halo"></div>
+      <div class="bl-tile">
+        <img src="brandlift_mark.png" alt="">
+        <div class="bl-sweep"></div>
+      </div>
+    </div>
+    <div class="bl-title"><span class="bl-title-in"><span class="bl-name1">BrandLift</span><span class="bl-name2"> POS</span></span></div>
+    <div class="bl-tagline">Point of Sale for Cafes &amp; Restaurants</div>
+    <div class="bl-loader" id="bl-loader" role="status" aria-live="polite">
+      <div class="bl-spinner"></div>
+      <div class="bl-status" id="bl-status">Preparing your counter…</div>
+    </div>
+    <div class="bl-err" id="bl-err">
       <b>The app could not start on this device.</b>
       <ul>
         <li>Update the phone (iPhone: iOS 16.4 or newer).</li>
@@ -60,46 +163,86 @@
         <li>Safari: Settings › Safari › Advanced › Website Data › remove this site, then reload.</li>
       </ul>
       <button onclick="location.reload()">Reload</button>
-      <code id="cafepos-detail"></code>
+      <code id="bl-detail"></code>
     </div>
   </div>
   <script>
     (function () {
-      var shown = false;
+      // This is the ONLY splash on web: it stays on top (with a loader) until
+      // the app reports its first real screen ('brandlift-app-ready', sent by
+      // lib/core/widgets/splash_screen.dart), so the logo never shows twice.
+      var firstFrame = false, animDone = false, appReady = false, failed = false;
+
+      function splashOpen() { return !firstFrame && document.getElementById('brandlift-splash'); }
+
+      // The app could not start: explain why instead of animating forever.
       function fail(reason) {
-        if (shown) return; shown = true;
-        var splash = document.getElementById('cafepos-splash');
-        if (!splash) return;
-        splash.querySelector('.spin').style.display = 'none';
-        document.getElementById('cafepos-msg').style.display = 'none';
-        document.getElementById('cafepos-err').style.display = 'block';
-        document.getElementById('cafepos-detail').textContent =
+        if (failed || !splashOpen()) return;
+        failed = true;
+        var l = document.getElementById('bl-loader');
+        if (l) l.style.display = 'none';
+        document.getElementById('bl-err').style.display = 'block';
+        document.getElementById('bl-detail').textContent =
           (reason ? String(reason).slice(0, 300) + ' · ' : '') + navigator.userAgent;
       }
       window.cafePosStartupError = fail;
+
+      function removeSplash() {
+        var s = document.getElementById('brandlift-splash');
+        if (!s) return;
+        s.style.transition = 'opacity .25s ease';
+        s.style.opacity = '0';
+        setTimeout(function () {
+          if (s && s.parentNode) s.parentNode.removeChild(s);
+        }, 280);
+      }
+
+      // Keep the animation visible for its full run, then hand off to the app
+      // once its first real screen is ready.
+      function maybeRemove() {
+        if (appReady && animDone) removeSplash();
+      }
+
+      window.addEventListener('brandlift-app-ready', function () {
+        appReady = true;
+        maybeRemove();
+      });
       window.addEventListener('flutter-first-frame', function () {
-        var s = document.getElementById('cafepos-splash');
-        if (s) s.remove();
+        firstFrame = true;
         window.cafePosStartupError = function () {};
+        // Safety net: never cover a running app for ever.
+        setTimeout(function () { appReady = true; maybeRemove(); }, 60000);
       });
-      window.addEventListener('error', function (e) {
-        if (document.getElementById('cafepos-splash')) fail(e.message || e.error);
-      });
+      setTimeout(function () { animDone = true; maybeRemove(); }, 2400);
+
+      window.addEventListener('error', function (e) { fail(e.message || e.error); });
       window.addEventListener('unhandledrejection', function (e) {
-        if (document.getElementById('cafepos-splash')) fail(e.reason && (e.reason.message || e.reason));
+        fail(e.reason && (e.reason.message || e.reason));
       });
       // The engine needs WebAssembly (blocked by Lockdown Mode / very old iOS).
       if (typeof WebAssembly !== 'object') fail('WebAssembly is not available in this browser');
-      // Still nothing after 25 s: show the help instead of an endless spinner.
-      setTimeout(function () {
-        if (document.getElementById('cafepos-splash')) {
-          var m = document.getElementById('cafepos-msg');
-          if (m) m.textContent = 'Still loading… a slow connection can take a little longer.';
-        }
-      }, 10000);
-      setTimeout(function () {
-        if (document.getElementById('cafepos-splash')) fail('Timed out while starting');
-      }, 25000);
+
+      // Short product messages under the loader; the last one stays.
+      // Keep in sync with _statusMessages in lib/core/widgets/splash_screen.dart.
+      var messages = [
+        'Preparing your counter…',
+        'Loading your menu…',
+        'Setting up tables & orders…',
+        'Connecting to the kitchen…',
+        'Syncing today\'s sales…',
+        'Almost ready…'
+      ];
+      var step = 0;
+      setTimeout(function () { // starts once the chip has faded in
+        var cycle = setInterval(function () {
+          var el = document.getElementById('bl-status');
+          if (!el || failed || step >= messages.length - 1) { clearInterval(cycle); return; }
+          step++;
+          el.classList.add('out');
+          setTimeout(function () { el.textContent = messages[step]; el.classList.remove('out'); }, 250);
+        }, 1800);
+      }, 2300);
+      setTimeout(function () { fail('Timed out while starting'); }, 25000);
     })();
   </script>
   <!-- Firebase JS SDK served from this site (normally FlutterFire loads it

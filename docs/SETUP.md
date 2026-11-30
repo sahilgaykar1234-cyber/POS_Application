@@ -1,4 +1,4 @@
-# Cafe POS — Go-Live Runbook
+# BrandLift POS — Go-Live Runbook
 
 This is the exact order to set up and switch over. Follow it top to bottom.
 Steps marked **(once)** are only done the first time.
@@ -29,10 +29,10 @@ export GOOGLE_APPLICATION_CREDENTIALS=~/secrets/suratpos-admin.json
 
 1. **Billing → Budgets**: add a budget alert (e.g. ₹100/month).
 2. **Authentication → Sign-in method**: enable **Email/Password**.
-3. **Project settings → General → Public-facing name**: `Cafe POS`
+3. **Project settings → General → Public-facing name**: `BrandLift POS`
    (shown in invite/reset emails).
 4. **Authentication → Templates → Password reset** (optional): change the
-   subject to e.g. "Set your Cafe POS password" — the same email is used for
+   subject to e.g. "Set your BrandLift POS password" — the same email is used for
    new-staff invitations.
 5. **Storage → Get started**: open it once so the bucket
    `suratpos.firebasestorage.app` is active (used for menu photos).

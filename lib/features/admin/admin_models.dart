@@ -192,7 +192,7 @@ class PlatformSettings {
 
   static final empty = PlatformSettings(const {});
 
-  String get platformName => (data['platformName'] ?? 'Cafe POS').toString();
+  String get platformName => (data['platformName'] ?? 'BrandLift POS').toString();
   String get supportEmail => (data['supportEmail'] ?? '').toString();
   String get supportPhone => (data['supportPhone'] ?? '').toString();
   int get trialDays => data['trialDays'] is num ? (data['trialDays'] as num).toInt() : 14;

@@ -27,7 +27,7 @@ class BusinessSettings {
     return v is String && v.isNotEmpty ? v : null;
   }
 
-  String get receiptHeader => _s('receiptHeader', 'Thank you for your order!');
+  String get receiptHeader => _s('receiptHeader', '');
   String get receiptFooter => _s('receiptFooter', 'Visit Again!');
   String get thankYouMessage => _s('thankYouMessage', 'Thank You!');
   /// Grow › bill promotions: an offer line printed on every bill

@@ -74,12 +74,11 @@ hr { border: 0; border-top: 1px dashed #000; margin: 6px 0; }
   }
 
   // Bill details
-  b.write(row('Bill No', r.billNo));
-  if (r.orderRef.isNotEmpty && r.orderRef != r.billNo) b.write(row('Order', r.orderRef));
-  b.write(row('Date', receiptDate(r.billTime)));
-  b.write(row(r.isTakeaway && r.tableNo.isEmpty ? 'Type' : 'Table', r.whereLabel));
-  if (r.customerName.isNotEmpty) b.write(row('Customer', r.customerName));
-  if (r.customerPhone.isNotEmpty) b.write(row('Mobile', r.customerPhone));
+  b.write(row('Bill No :', r.billNo));
+  if (r.orderRef.isNotEmpty && r.orderRef != r.billNo) b.write(row('Order :', r.orderRef));
+  b.write(row('Date :', receiptDate(r.billTime)));
+  b.write(row(r.isTakeaway && r.tableNo.isEmpty ? 'Type :' : 'Table :', r.whereLabel));
+  b.write(row('Name :', r.customerName));
   b.write('<hr>');
 
   // Items
@@ -87,7 +86,8 @@ hr { border: 0; border-top: 1px dashed #000; margin: 6px 0; }
   for (final l in r.lines) {
     final name = l.variant.isEmpty ? l.name : '${l.name} (${l.variant})';
     b.write('<div class="item">${row(name, receiptMoney(l.amount, always2: true))}'
-        '<div class="sub">${l.qty} × ${receiptMoney(l.unitPrice, always2: true)}</div></div>');
+        '<div class="sub">${l.qty} × ${receiptMoney(l.unitPrice, always2: true)}</div>'
+        '${l.note.isEmpty ? '' : '<div class="sub" style="font-style:italic">Note: ${_esc(l.note)}</div>'}</div>');
   }
   b.write('<hr>');
 

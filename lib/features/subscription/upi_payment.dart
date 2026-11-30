@@ -32,17 +32,17 @@ String? normalizeUtr(String v) {
 }
 
 /// Short payment note that every UPI app accepts (letters, digits, spaces;
-/// max 50 characters), e.g. "CafePOS Flammywood Standard monthly".
+/// max 50 characters), e.g. "BrandLiftPOS Flammywood Standard monthly".
 String upiNote(String cafeName, String planName, String cycle) {
   final clean = '$cafeName $planName $cycle'.replaceAll(RegExp(r'[^A-Za-z0-9 ]'), ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
-  final note = 'CafePOS $clean';
+  final note = 'BrandLiftPOS $clean';
   return note.length <= 50 ? note : note.substring(0, 50).trim();
 }
 
 /// upi://pay link with the amount filled in. Opens GPay / PhonePe / Paytm on
 /// a phone; the same text in a QR code can be scanned from any screen.
 String upiPayLink({required UpiPayee payee, required double amount, required String note}) {
-  final pn = Uri.encodeComponent(payee.payeeName.isEmpty ? 'Cafe POS' : payee.payeeName);
+  final pn = Uri.encodeComponent(payee.payeeName.isEmpty ? 'BrandLift POS' : payee.payeeName);
   final tn = Uri.encodeComponent(note);
   return 'upi://pay?pa=${payee.upiId.trim()}&pn=$pn&am=${amount.toStringAsFixed(2)}&cu=INR&tn=$tn';
 }

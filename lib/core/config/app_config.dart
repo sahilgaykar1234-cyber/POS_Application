@@ -3,7 +3,7 @@
 class AppConfig {
   AppConfig._();
 
-  static const String appName = 'Cafe POS';
+  static const String appName = 'BrandLift POS';
   static const String appTagline = 'Point of Sale for Cafes & Restaurants';
 
   /// Must match `setGlobalOptions({ region })` in functions/index.js.

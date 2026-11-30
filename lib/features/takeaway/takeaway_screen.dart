@@ -34,9 +34,11 @@ class TakeawayScreen extends StatefulWidget {
   State<TakeawayScreen> createState() => _TakeawayScreenState();
 }
 
-class _TakeawayScreenState extends State<TakeawayScreen> with DayChangeRefresh<TakeawayScreen> {
+class _TakeawayScreenState extends State<TakeawayScreen>
+    with DayChangeRefresh<TakeawayScreen> {
   late final _orders = widget.ordersStream ?? OrderService.instance.watchLive();
-  late final _settings = widget.settingsStream ?? BusinessSettingsRepository.instance.watch();
+  late final _settings =
+      widget.settingsStream ?? BusinessSettingsRepository.instance.watch();
   String _q = '';
   String _mobileCol = 'pending';
   Timer? _tick;
@@ -45,7 +47,10 @@ class _TakeawayScreenState extends State<TakeawayScreen> with DayChangeRefresh<T
   void initState() {
     super.initState();
     // Refresh pickup countdowns every 30 s.
-    _tick = Timer.periodic(const Duration(seconds: 30), (_) => mounted ? setState(() {}) : null);
+    _tick = Timer.periodic(
+      const Duration(seconds: 30),
+      (_) => mounted ? setState(() {}) : null,
+    );
   }
 
   @override
@@ -54,12 +59,21 @@ class _TakeawayScreenState extends State<TakeawayScreen> with DayChangeRefresh<T
     super.dispose();
   }
 
-  void _newTakeaway() => Navigator.push(context, MaterialPageRoute(builder: (_) => const PosScreen(standalone: true, initialOrderType: 'Takeaway')));
+  void _newTakeaway() => Navigator.push(
+    context,
+    MaterialPageRoute(
+      builder: (_) =>
+          const PosScreen(standalone: true, initialOrderType: 'Takeaway'),
+    ),
+  );
 
   bool _match(PosOrder o) {
     if (_q.isEmpty) return true;
     final q = _q.replaceAll('#', '');
-    return '${o.tokenNo ?? ''}' == q || o.takeawayName.toLowerCase().contains(q) || o.customerPhone.contains(q) || o.billNo.toLowerCase().contains(q);
+    return '${o.tokenNo ?? ''}' == q ||
+        o.takeawayName.toLowerCase().contains(q) ||
+        o.customerPhone.contains(q) ||
+        o.billNo.toLowerCase().contains(q);
   }
 
   @override
@@ -72,10 +86,13 @@ class _TakeawayScreenState extends State<TakeawayScreen> with DayChangeRefresh<T
           stream: _orders,
           builder: (context, snap) {
             if (snap.hasError) return const ErrorState();
-            if (!snap.hasData) return LoadingState(label: tr('Loading takeaway orders…'));
+            if (!snap.hasData)
+              return LoadingState(label: tr('Loading takeaway orders…'));
             final board = TakeawayBoard.from(todaysOrders(snap.data!));
             final now = DateTime.now();
-            final late = [...board.incoming, ...board.preparing].where((o) => pickupStatus(o, now).state == PickupState.late).length;
+            final late = [...board.incoming, ...board.preparing]
+                .where((o) => pickupStatus(o, now).state == PickupState.late)
+                .length;
             final cols = {
               'pending': board.incoming.where(_match).toList(),
               'preparing': board.preparing.where(_match).toList(),
@@ -88,13 +105,22 @@ class _TakeawayScreenState extends State<TakeawayScreen> with DayChangeRefresh<T
             return Scaffold(
               backgroundColor: Colors.transparent,
               floatingActionButton: context.isMobile && !empty
-                  ? FloatingActionButton.extended(onPressed: _newTakeaway, icon: const Icon(Icons.add), label: Text(tr('Takeaway')))
+                  ? FloatingActionButton.extended(
+                      onPressed: _newTakeaway,
+                      icon: const Icon(Icons.add),
+                      label: Text(tr('Takeaway')),
+                    )
                   : null,
               body: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Padding(
-                    padding: EdgeInsets.fromLTRB(context.isMobile ? Space.lg : Space.xl, Space.lg, context.isMobile ? Space.lg : Space.xl, 0),
+                    padding: EdgeInsets.fromLTRB(
+                      context.isMobile ? Space.lg : Space.xl,
+                      Space.lg,
+                      context.isMobile ? Space.lg : Space.xl,
+                      0,
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -108,11 +134,25 @@ class _TakeawayScreenState extends State<TakeawayScreen> with DayChangeRefresh<T
                               crossAxisAlignment: CrossAxisAlignment.start,
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Text(tr('Takeaway'), style: context.isMobile ? context.text.headlineSmall : context.text.headlineMedium),
+                                Text(
+                                  tr('Takeaway'),
+                                  style: context.isMobile
+                                      ? context.text.headlineSmall
+                                      : context.text.headlineMedium,
+                                ),
                                 const SizedBox(height: 4),
                                 Text(
-                                  tr('{0} active · {1} ready for pickup · {2} picked up today', [board.active, board.ready.length, board.pickedUp.length]),
-                                  style: TextStyle(color: context.palette.inkSubtle),
+                                  tr(
+                                    '{0} active · {1} ready for pickup · {2} picked up today',
+                                    [
+                                      board.active,
+                                      board.ready.length,
+                                      board.pickedUp.length,
+                                    ],
+                                  ),
+                                  style: TextStyle(
+                                    color: context.palette.inkSubtle,
+                                  ),
                                 ),
                               ],
                             ),
@@ -124,7 +164,9 @@ class _TakeawayScreenState extends State<TakeawayScreen> with DayChangeRefresh<T
                                 SearchField(
                                   width: context.isMobile ? null : 240,
                                   hint: tr('Token, name or phone'),
-                                  onChanged: (v) => setState(() => _q = v.trim().toLowerCase()),
+                                  onChanged: (v) => setState(
+                                    () => _q = v.trim().toLowerCase(),
+                                  ),
                                 ),
                                 if (context.isTablet)
                                   OutlinedButton.icon(
@@ -132,18 +174,39 @@ class _TakeawayScreenState extends State<TakeawayScreen> with DayChangeRefresh<T
                                       context: context,
                                       isScrollControlled: true,
                                       builder: (_) => SizedBox(
-                                        height: MediaQuery.sizeOf(context).height * 0.7,
+                                        height:
+                                            MediaQuery.sizeOf(context).height *
+                                            0.7,
                                         child: Padding(
-                                          padding: const EdgeInsets.fromLTRB(Space.lg, 0, Space.lg, Space.lg),
-                                          child: _PickedUp(orders: board.pickedUp, settings: settings),
+                                          padding: const EdgeInsets.fromLTRB(
+                                            Space.lg,
+                                            0,
+                                            Space.lg,
+                                            Space.lg,
+                                          ),
+                                          child: _PickedUp(
+                                            orders: board.pickedUp,
+                                            settings: settings,
+                                          ),
                                         ),
                                       ),
                                     ),
-                                    icon: const Icon(Icons.task_alt_rounded, size: 18),
-                                    label: Text(tr('Picked up ({0})', [board.pickedUp.length])),
+                                    icon: const Icon(
+                                      Icons.task_alt_rounded,
+                                      size: 18,
+                                    ),
+                                    label: Text(
+                                      tr('Picked up ({0})', [
+                                        board.pickedUp.length,
+                                      ]),
+                                    ),
                                   ),
                                 if (!context.isMobile && !empty)
-                                  FilledButton.icon(onPressed: _newTakeaway, icon: const Icon(Icons.add, size: 18), label: Text(tr('New takeaway'))),
+                                  FilledButton.icon(
+                                    onPressed: _newTakeaway,
+                                    icon: const Icon(Icons.add, size: 18),
+                                    label: Text(tr('New takeaway')),
+                                  ),
                               ],
                             ),
                           ],
@@ -159,8 +222,14 @@ class _TakeawayScreenState extends State<TakeawayScreen> with DayChangeRefresh<T
                         ? EmptyState(
                             icon: Icons.shopping_bag_outlined,
                             title: tr('No takeaway orders yet today'),
-                            message: tr('Take a takeaway order — it gets a token number and appears here.'),
-                            action: FilledButton.icon(onPressed: _newTakeaway, icon: const Icon(Icons.add), label: Text(tr('New takeaway'))),
+                            message: tr(
+                              'Take a takeaway order — it gets a token number and appears here.',
+                            ),
+                            action: FilledButton.icon(
+                              onPressed: _newTakeaway,
+                              icon: const Icon(Icons.add),
+                              label: Text(tr('New takeaway')),
+                            ),
                           )
                         : context.isMobile
                         ? _mobile(context, cols, board, settings)
@@ -175,7 +244,12 @@ class _TakeawayScreenState extends State<TakeawayScreen> with DayChangeRefresh<T
     );
   }
 
-  Widget _desktop(BuildContext context, Map<String, List<PosOrder>> cols, TakeawayBoard board, BusinessSettings settings) {
+  Widget _desktop(
+    BuildContext context,
+    Map<String, List<PosOrder>> cols,
+    TakeawayBoard board,
+    BusinessSettings settings,
+  ) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(Space.xl, 0, Space.xl, Space.lg),
       child: Row(
@@ -185,7 +259,8 @@ class _TakeawayScreenState extends State<TakeawayScreen> with DayChangeRefresh<T
             Expanded(
               child: _Column(status: k, orders: cols[k]!, settings: settings),
             ),
-            if (k != 'ready' || context.isDesktop) const SizedBox(width: Space.lg),
+            if (k != 'ready' || context.isDesktop)
+              const SizedBox(width: Space.lg),
           ],
           if (context.isDesktop)
             SizedBox(
@@ -197,7 +272,12 @@ class _TakeawayScreenState extends State<TakeawayScreen> with DayChangeRefresh<T
     );
   }
 
-  Widget _mobile(BuildContext context, Map<String, List<PosOrder>> cols, TakeawayBoard board, BusinessSettings settings) {
+  Widget _mobile(
+    BuildContext context,
+    Map<String, List<PosOrder>> cols,
+    TakeawayBoard board,
+    BusinessSettings settings,
+  ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -206,10 +286,22 @@ class _TakeawayScreenState extends State<TakeawayScreen> with DayChangeRefresh<T
           child: SegmentedButton<String>(
             showSelectedIcon: false,
             segments: [
-              ButtonSegment(value: 'pending', label: Text(tr('New {0}', [cols['pending']!.length]))),
-              ButtonSegment(value: 'preparing', label: Text(tr('Prep {0}', [cols['preparing']!.length]))),
-              ButtonSegment(value: 'ready', label: Text(tr('Ready {0}', [cols['ready']!.length]))),
-              ButtonSegment(value: 'done', label: Text(tr('Done {0}', [board.pickedUp.length]))),
+              ButtonSegment(
+                value: 'pending',
+                label: Text(tr('New {0}', [cols['pending']!.length])),
+              ),
+              ButtonSegment(
+                value: 'preparing',
+                label: Text(tr('Prep {0}', [cols['preparing']!.length])),
+              ),
+              ButtonSegment(
+                value: 'ready',
+                label: Text(tr('Ready {0}', [cols['ready']!.length])),
+              ),
+              ButtonSegment(
+                value: 'done',
+                label: Text(tr('Done {0}', [board.pickedUp.length])),
+              ),
             ],
             selected: {_mobileCol},
             onSelectionChanged: (s) => setState(() => _mobileCol = s.first),
@@ -220,9 +312,18 @@ class _TakeawayScreenState extends State<TakeawayScreen> with DayChangeRefresh<T
           child: _mobileCol == 'done'
               ? Padding(
                   padding: const EdgeInsets.symmetric(horizontal: Space.lg),
-                  child: _PickedUp(orders: board.pickedUp, settings: settings, showTitle: false),
+                  child: _PickedUp(
+                    orders: board.pickedUp,
+                    settings: settings,
+                    showTitle: false,
+                  ),
                 )
-              : _Column(status: _mobileCol, orders: cols[_mobileCol]!, settings: settings, showHeader: false),
+              : _Column(
+                  status: _mobileCol,
+                  orders: cols[_mobileCol]!,
+                  settings: settings,
+                  showHeader: false,
+                ),
         ),
       ],
     );
@@ -240,7 +341,10 @@ class _SummaryStrip extends StatelessWidget {
     final tokens = readyTokens(board);
     Widget pill(IconData i, String text, Color c, Color tint) => Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(color: tint, borderRadius: BorderRadius.circular(Radii.pill)),
+      decoration: BoxDecoration(
+        color: tint,
+        borderRadius: BorderRadius.circular(Radii.pill),
+      ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -248,7 +352,11 @@ class _SummaryStrip extends StatelessWidget {
           const SizedBox(width: 6),
           Text(
             text,
-            style: TextStyle(color: c, fontWeight: FontWeight.w700, fontSize: 13),
+            style: TextStyle(
+              color: c,
+              fontWeight: FontWeight.w700,
+              fontSize: 13,
+            ),
           ),
         ],
       ),
@@ -257,16 +365,41 @@ class _SummaryStrip extends StatelessWidget {
       spacing: Space.sm,
       runSpacing: Space.sm,
       children: [
-        pill(Icons.campaign_outlined, tokens.isEmpty ? tr('Ready: none') : tr('Ready: {0}', [tokens.map((t) => '#$t').join('  ')]), p.success, p.successTint),
-        if (late > 0) pill(Icons.alarm, tr('{0} running late', [late]), p.danger, p.dangerTint),
-        pill(Icons.hourglass_bottom_rounded, tr('{0} in kitchen', [board.incoming.length + board.preparing.length]), p.info, p.infoTint),
+        pill(
+          Icons.campaign_outlined,
+          tokens.isEmpty
+              ? tr('Ready: none')
+              : tr('Ready: {0}', [tokens.map((t) => '#$t').join('  ')]),
+          p.success,
+          p.successTint,
+        ),
+        if (late > 0)
+          pill(
+            Icons.alarm,
+            tr('{0} running late', [late]),
+            p.danger,
+            p.dangerTint,
+          ),
+        pill(
+          Icons.hourglass_bottom_rounded,
+          tr('{0} in kitchen', [
+            board.incoming.length + board.preparing.length,
+          ]),
+          p.info,
+          p.infoTint,
+        ),
       ],
     );
   }
 }
 
 class _Column extends StatelessWidget {
-  const _Column({required this.status, required this.orders, required this.settings, this.showHeader = true});
+  const _Column({
+    required this.status,
+    required this.orders,
+    required this.settings,
+    this.showHeader = true,
+  });
   final String status;
   final List<PosOrder> orders;
   final BusinessSettings settings;
@@ -281,27 +414,45 @@ class _Column extends StatelessWidget {
       _ => (tr('Ready for pickup'), p.success),
     };
     return Container(
-      decoration: showHeader ? BoxDecoration(color: p.surfaceAlt, borderRadius: Radii.cardR) : null,
+      decoration: showHeader
+          ? BoxDecoration(color: p.surfaceAlt, borderRadius: Radii.cardR)
+          : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (showHeader)
             Padding(
-              padding: const EdgeInsets.fromLTRB(Space.lg, Space.md, Space.lg, Space.xs),
+              padding: const EdgeInsets.fromLTRB(
+                Space.lg,
+                Space.md,
+                Space.lg,
+                Space.xs,
+              ),
               child: Row(
                 children: [
                   Container(
                     width: 10,
                     height: 10,
-                    decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+                    decoration: BoxDecoration(
+                      color: color,
+                      shape: BoxShape.circle,
+                    ),
                   ),
                   const SizedBox(width: Space.sm),
                   Expanded(
-                    child: Text(title, style: context.text.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                    child: Text(
+                      title,
+                      style: context.text.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ),
                   Text(
                     '${orders.length}',
-                    style: TextStyle(color: p.inkSubtle, fontWeight: FontWeight.w700),
+                    style: TextStyle(
+                      color: p.inkSubtle,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ],
               ),
@@ -309,13 +460,26 @@ class _Column extends StatelessWidget {
           Expanded(
             child: orders.isEmpty
                 ? Center(
-                    child: Text(tr('Nothing here'), style: TextStyle(color: p.inkSubtle)),
+                    child: Text(
+                      tr('Nothing here'),
+                      style: TextStyle(color: p.inkSubtle),
+                    ),
                   )
                 : ListView.separated(
-                    padding: EdgeInsets.fromLTRB(showHeader ? Space.md : Space.lg, Space.sm, showHeader ? Space.md : Space.lg, 96),
+                    padding: EdgeInsets.fromLTRB(
+                      showHeader ? Space.md : Space.lg,
+                      Space.sm,
+                      showHeader ? Space.md : Space.lg,
+                      96,
+                    ),
                     itemCount: orders.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: Space.md),
-                    itemBuilder: (context, i) => _TakeawayCard(order: orders[i], settings: settings, accent: color),
+                    separatorBuilder: (_, _) =>
+                        const SizedBox(height: Space.md),
+                    itemBuilder: (context, i) => _TakeawayCard(
+                      order: orders[i],
+                      settings: settings,
+                      accent: color,
+                    ),
                   ),
           ),
         ],
@@ -325,7 +489,11 @@ class _Column extends StatelessWidget {
 }
 
 class _TakeawayCard extends StatelessWidget {
-  const _TakeawayCard({required this.order, required this.settings, required this.accent});
+  const _TakeawayCard({
+    required this.order,
+    required this.settings,
+    required this.accent,
+  });
   final PosOrder order;
   final BusinessSettings settings;
   final Color accent;
@@ -334,7 +502,11 @@ class _TakeawayCard extends StatelessWidget {
     try {
       await OrderService.instance.setStatus(order.id, status);
     } catch (_) {
-      if (context.mounted) showError(context, tr('Could not update. Please check your connection.'));
+      if (context.mounted)
+        showError(
+          context,
+          tr('Could not update. Please check your connection.'),
+        );
     }
   }
 
@@ -345,23 +517,42 @@ class _TakeawayCard extends StatelessWidget {
       return;
     }
     try {
-      final data = await OrderService.instance.complete(order, assignBillNumber: settings.autoGenBillNumber);
+      final data = await OrderService.instance.complete(
+        order,
+        assignBillNumber: settings.autoGenBillNumber,
+      );
       if (!context.mounted) return;
       showSuccess(context, tr('{0} picked up', [order.tokenLabel]));
-      await showBill(context, order: data, orderId: order.id, settings: settings.receiptSettings);
+      await showBill(
+        context,
+        order: data,
+        orderId: order.id,
+        settings: settings.receiptSettings,
+      );
     } catch (_) {
-      if (context.mounted) showError(context, tr('Could not complete. Please check your connection.'));
+      if (context.mounted)
+        showError(
+          context,
+          tr('Could not complete. Please check your connection.'),
+        );
     }
   }
 
   Future<void> _notifyReady(BuildContext context) async {
     final number = normalizeWhatsAppNumber(order.customerPhone);
-    if (number == null) return showError(context, tr('No valid mobile number on this order.'));
+    if (number == null)
+      return showError(context, tr('No valid mobile number on this order.'));
     final ok = await openWhatsAppChat(
       number,
-      buildReadyMessage(shopName: settings.shopName, customerName: order.takeawayName, token: order.tokenNo, billNo: order.billNo),
+      buildReadyMessage(
+        shopName: settings.shopName,
+        customerName: order.takeawayName,
+        token: order.tokenNo,
+        billNo: order.billNo,
+      ),
     );
-    if (!ok && context.mounted) showError(context, tr('Could not open WhatsApp.'));
+    if (!ok && context.mounted)
+      showError(context, tr('Could not open WhatsApp.'));
   }
 
   @override
@@ -387,17 +578,33 @@ class _TakeawayCard extends StatelessWidget {
               children: [
                 Container(
                   constraints: const BoxConstraints(minWidth: 64),
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(color: accent.withValues(alpha: 0.12), borderRadius: Radii.controlR),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: 0.12),
+                    borderRadius: Radii.controlR,
+                  ),
                   child: Column(
                     children: [
                       Text(
                         tr('TOKEN'),
-                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: accent, letterSpacing: 0.8),
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          color: accent,
+                          letterSpacing: 0.8,
+                        ),
                       ),
                       Text(
                         o.tokenNo != null ? '#${o.tokenNo}' : o.billNo,
-                        style: TextStyle(fontSize: o.tokenNo != null ? 26 : 14, fontWeight: FontWeight.w800, color: accent, height: 1.1),
+                        style: TextStyle(
+                          fontSize: o.tokenNo != null ? 26 : 14,
+                          fontWeight: FontWeight.w800,
+                          color: accent,
+                          height: 1.1,
+                        ),
                       ),
                     ],
                   ),
@@ -411,9 +618,16 @@ class _TakeawayCard extends StatelessWidget {
                         o.takeawayName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 15,
+                        ),
                       ),
-                      if (o.customerPhone.isNotEmpty) Text(o.customerPhone, style: TextStyle(color: p.inkSubtle, fontSize: 12)),
+                      if (o.customerPhone.isNotEmpty)
+                        Text(
+                          o.customerPhone,
+                          style: TextStyle(color: p.inkSubtle, fontSize: 12),
+                        ),
                       const SizedBox(height: 4),
                       Wrap(
                         spacing: 6,
@@ -421,22 +635,46 @@ class _TakeawayCard extends StatelessWidget {
                         children: [
                           if (o.pickupAt != null)
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                              decoration: BoxDecoration(color: pt, borderRadius: BorderRadius.circular(Radii.pill)),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: pt,
+                                borderRadius: BorderRadius.circular(Radii.pill),
+                              ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Icon(Icons.schedule_rounded, size: 12, color: pc),
+                                  Icon(
+                                    Icons.schedule_rounded,
+                                    size: 12,
+                                    color: pc,
+                                  ),
                                   const SizedBox(width: 3),
                                   Text(
                                     pickup.label,
-                                    style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: pc),
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: pc,
+                                    ),
                                   ),
                                 ],
                               ),
                             ),
-                          if (o.createdAt != null) TableTimer(start: o.createdAt!, stoppedAt: o.isPaid ? (o.paidAt ?? o.completedAt) : null),
-                          StatusChip(o.isPaid ? tr('Paid') : tr('Unpaid'), color: o.isPaid ? p.success : p.warning, tint: o.isPaid ? p.successTint : p.warningTint),
+                          if (o.createdAt != null)
+                            TableTimer(
+                              start: o.createdAt!,
+                              stoppedAt: o.isPaid
+                                  ? (o.paidAt ?? o.completedAt)
+                                  : null,
+                            ),
+                          StatusChip(
+                            o.isPaid ? tr('Paid') : tr('Unpaid'),
+                            color: o.isPaid ? p.success : p.warning,
+                            tint: o.isPaid ? p.successTint : p.warningTint,
+                          ),
                         ],
                       ),
                     ],
@@ -448,19 +686,51 @@ class _TakeawayCard extends StatelessWidget {
             for (final it in o.items)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 1.5),
-                child: Row(
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    SizedBox(
-                      width: 28,
-                      child: Text('${it['qty'] ?? 1}×', style: const TextStyle(fontWeight: FontWeight.w700)),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(
+                          width: 28,
+                          child: Text(
+                            '${it['qty'] ?? 1}×',
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                        Expanded(
+                          child: Text(
+                            '${it['name']}${(it['size'] ?? 'Standard') != 'Standard' ? ' · ${it['size']}' : ''}',
+                            style: TextStyle(
+                              color: p.inkMuted,
+                              fontSize: 13,
+                              fontWeight: it['isNew'] == true
+                                  ? FontWeight.w700
+                                  : null,
+                            ),
+                          ),
+                        ),
+                        if (it['isNew'] == true)
+                          StatusChip(
+                            tr('New'),
+                            color: p.primary,
+                            tint: p.primaryTint,
+                          ),
+                      ],
                     ),
-                    Expanded(
-                      child: Text(
-                        '${it['name']}${(it['size'] ?? 'Standard') != 'Standard' ? ' · ${it['size']}' : ''}',
-                        style: TextStyle(color: p.inkMuted, fontSize: 13),
+                    if ((it['note'] ?? '').toString().trim().isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 28, top: 1),
+                        child: Text(
+                          tr('Note: {0}', [it['note']]),
+                          style: TextStyle(
+                            color: p.warning,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                       ),
-                    ),
                   ],
                 ),
               ),
@@ -469,44 +739,85 @@ class _TakeawayCard extends StatelessWidget {
                 padding: const EdgeInsets.only(top: 4),
                 child: Text(
                   tr('Note: {0}', [o.specialRequest]),
-                  style: TextStyle(color: p.warning, fontSize: 12, fontWeight: FontWeight.w600),
+                  style: TextStyle(
+                    color: p.warning,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             Divider(height: Space.lg, color: p.border),
             Row(
               children: [
-                MoneyText(o.totalPrice, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                MoneyText(
+                  o.totalPrice,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 16,
+                  ),
+                ),
                 const Spacer(),
                 if (o.status == 'ready' && hasPhone)
                   IconButton(
                     tooltip: tr('Tell customer it\'s ready (WhatsApp)'),
                     onPressed: () => _notifyReady(context),
-                    icon: const Icon(Icons.chat_rounded, color: Color(0xFF128C4A)),
+                    icon: const Icon(
+                      Icons.chat_rounded,
+                      color: Color(0xFF128C4A),
+                    ),
                   ),
                 PopupMenuButton<String>(
                   tooltip: tr('More'),
                   onSelected: (v) async {
                     switch (v) {
                       case 'add':
-                        Navigator.push(context, MaterialPageRoute(builder: (_) => PosScreen(editing: o, standalone: true)));
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                PosScreen(editing: o, standalone: true),
+                          ),
+                        );
                       case 'print':
-                        printBill(context, order: o.data, settings: settings.receiptSettings, orderId: o.id);
+                        printBill(
+                          context,
+                          order: o.data,
+                          settings: settings.receiptSettings,
+                          orderId: o.id,
+                        );
                       case 'pay':
                         showSettleBillSheet(context, o, settings);
                       case 'back':
-                        _set(context, o.status == 'ready' ? 'preparing' : 'pending');
+                        _set(
+                          context,
+                          o.status == 'ready' ? 'preparing' : 'pending',
+                        );
                       case 'delete':
                         await showVoidBillDialog(context, o);
                     }
                   },
                   itemBuilder: (_) => [
                     PopupMenuItem(value: 'add', child: Text(tr('Add items'))),
-                    PopupMenuItem(value: 'print', child: Text(tr('Print bill / token'))),
-                    if (!o.isPaid) PopupMenuItem(value: 'pay', child: Text(tr('Take payment'))),
-                    if (o.status != 'pending') PopupMenuItem(value: 'back', child: Text(tr('Move back'))),
+                    PopupMenuItem(
+                      value: 'print',
+                      child: Text(tr('Print bill / token')),
+                    ),
+                    if (!o.isPaid)
+                      PopupMenuItem(
+                        value: 'pay',
+                        child: Text(tr('Take payment')),
+                      ),
+                    if (o.status != 'pending')
+                      PopupMenuItem(
+                        value: 'back',
+                        child: Text(tr('Move back')),
+                      ),
                     PopupMenuItem(
                       value: 'delete',
-                      child: Text(tr('Cancel bill'), style: TextStyle(color: p.danger)),
+                      child: Text(
+                        tr('Cancel bill'),
+                        style: TextStyle(color: p.danger),
+                      ),
                     ),
                   ],
                 ),
@@ -520,12 +831,18 @@ class _TakeawayCard extends StatelessWidget {
                   side: BorderSide(color: p.info),
                 ),
                 onPressed: () => _set(context, 'preparing'),
-                icon: const Icon(Icons.local_fire_department_outlined, size: 18),
+                icon: const Icon(
+                  Icons.local_fire_department_outlined,
+                  size: 18,
+                ),
                 label: Text(tr('Start preparing')),
               )
             else if (o.status == 'preparing')
               FilledButton.icon(
-                style: FilledButton.styleFrom(backgroundColor: p.success, foregroundColor: context.onStatusFill),
+                style: FilledButton.styleFrom(
+                  backgroundColor: p.success,
+                  foregroundColor: context.onStatusFill,
+                ),
                 onPressed: () => _set(context, 'ready'),
                 icon: const Icon(Icons.room_service_outlined, size: 18),
                 label: Text(tr('Mark ready')),
@@ -534,7 +851,9 @@ class _TakeawayCard extends StatelessWidget {
               FilledButton.icon(
                 onPressed: () => _pickedUp(context),
                 icon: const Icon(Icons.shopping_bag_outlined, size: 18),
-                label: Text(o.isPaid ? tr('Picked up') : tr('Take payment & hand over')),
+                label: Text(
+                  o.isPaid ? tr('Picked up') : tr('Take payment & hand over'),
+                ),
               ),
           ],
         ),
@@ -544,7 +863,11 @@ class _TakeawayCard extends StatelessWidget {
 }
 
 class _PickedUp extends StatelessWidget {
-  const _PickedUp({required this.orders, required this.settings, this.showTitle = true});
+  const _PickedUp({
+    required this.orders,
+    required this.settings,
+    this.showTitle = true,
+  });
   final List<PosOrder> orders;
   final BusinessSettings settings;
   final bool showTitle;
@@ -559,13 +882,23 @@ class _PickedUp extends StatelessWidget {
         children: [
           if (showTitle)
             Padding(
-              padding: const EdgeInsets.fromLTRB(Space.lg, Space.md, Space.lg, Space.sm),
+              padding: const EdgeInsets.fromLTRB(
+                Space.lg,
+                Space.md,
+                Space.lg,
+                Space.sm,
+              ),
               child: Row(
                 children: [
                   Icon(Icons.task_alt_rounded, size: 18, color: p.success),
                   const SizedBox(width: Space.sm),
                   Expanded(
-                    child: Text(tr('Picked up today'), style: context.text.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                    child: Text(
+                      tr('Picked up today'),
+                      style: context.text.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -581,12 +914,16 @@ class _PickedUp extends StatelessWidget {
           Expanded(
             child: orders.isEmpty
                 ? Center(
-                    child: Text(tr('None yet'), style: TextStyle(color: p.inkSubtle)),
+                    child: Text(
+                      tr('None yet'),
+                      style: TextStyle(color: p.inkSubtle),
+                    ),
                   )
                 : ListView.separated(
                     padding: const EdgeInsets.only(bottom: Space.md),
                     itemCount: orders.length,
-                    separatorBuilder: (_, _) => Divider(height: 1, color: p.border),
+                    separatorBuilder: (_, _) =>
+                        Divider(height: 1, color: p.border),
                     itemBuilder: (context, i) {
                       final o = orders[i];
                       return ListTile(
@@ -597,9 +934,19 @@ class _PickedUp extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(fontWeight: FontWeight.w600),
                         ),
-                        subtitle: Text('${Fmt.dateTime(o.completedAt ?? o.createdAt).split(', ').last} · ${o.paymentLabel}'),
-                        trailing: MoneyText(o.totalPrice, style: const TextStyle(fontWeight: FontWeight.w700)),
-                        onTap: () => showBill(context, order: o.data, orderId: o.id, settings: settings.receiptSettings),
+                        subtitle: Text(
+                          '${Fmt.dateTime(o.completedAt ?? o.createdAt).split(', ').last} · ${o.paymentLabel}',
+                        ),
+                        trailing: MoneyText(
+                          o.totalPrice,
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        onTap: () => showBill(
+                          context,
+                          order: o.data,
+                          orderId: o.id,
+                          settings: settings.receiptSettings,
+                        ),
                       );
                     },
                   ),

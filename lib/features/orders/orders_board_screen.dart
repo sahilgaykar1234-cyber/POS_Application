@@ -269,6 +269,10 @@ class _TableTile extends StatelessWidget {
                         style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: o == null ? p.inkSubtle : c),
                       ),
                     ),
+                    if (o != null && o.hasNewItemsAdded) ...[
+                      const SizedBox(width: 4),
+                      StatusChip(tr('New'), color: p.primary, tint: p.primaryTint),
+                    ],
                     if (o != null && o.isPaid) Icon(Icons.check_circle_rounded, size: 16, color: p.success),
                   ],
                 ),

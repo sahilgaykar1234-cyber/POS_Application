@@ -19,8 +19,8 @@ Future<Uint8List> buildReceiptPdf(ReceiptData r, {ReceiptPdfFonts? fonts}) async
   final f = fonts ?? await ReceiptPdfFonts.load();
   final doc = pw.Document(
     title: 'Bill ${r.billNo}',
-    author: r.shopName.isEmpty ? 'Cafe POS' : r.shopName,
-    creator: 'Cafe POS',
+    author: r.shopName.isEmpty ? 'BrandLift POS' : r.shopName,
+    creator: 'BrandLift POS',
     theme: pw.ThemeData.withFont(base: f.regular, bold: f.bold, fontFallback: f.fallback),
   );
 
@@ -100,11 +100,11 @@ Future<Uint8List> buildReceiptPdf(ReceiptData r, {ReceiptPdfFonts? fonts}) async
             ),
             pw.SizedBox(height: 6),
           ],
-          row('Bill No', r.billNo, bold: true, labelColor: muted),
-          if (r.orderRef.isNotEmpty && r.orderRef != r.billNo) row('Order', r.orderRef, labelColor: muted),
-          row('Date', receiptDate(r.billTime), labelColor: muted),
-          row(r.isTakeaway && r.tableNo.isEmpty ? 'Type' : 'Table', r.whereLabel, labelColor: muted),
-          if (r.customerName.isNotEmpty) row('Customer', r.customerName, labelColor: muted),
+          row('Bill No :', r.billNo, bold: true, labelColor: muted),
+          if (r.orderRef.isNotEmpty && r.orderRef != r.billNo) row('Order :', r.orderRef, labelColor: muted),
+          row('Date :', receiptDate(r.billTime), labelColor: muted),
+          row(r.isTakeaway && r.tableNo.isEmpty ? 'Type :' : 'Table :', r.whereLabel, labelColor: muted),
+          row('Name :', r.customerName, labelColor: muted),
           dashed(),
           row('ITEM', 'AMOUNT', size: 8.5, bold: true, color: muted),
           for (final l in r.lines)
@@ -115,6 +115,7 @@ Future<Uint8List> buildReceiptPdf(ReceiptData r, {ReceiptPdfFonts? fonts}) async
                 children: [
                   row(l.variant.isEmpty ? l.name : '${l.name} (${l.variant})', money(l.amount), bold: true),
                   text('${l.qty} × ${money(l.unitPrice)}', size: 9, color: muted),
+                  if (l.note.isNotEmpty) text('Note: ${l.note}', size: 9, color: muted),
                 ],
               ),
             ),

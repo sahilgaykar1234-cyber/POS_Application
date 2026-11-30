@@ -72,7 +72,7 @@ AdminData sampleData() => AdminData(
         SubscriptionPlan('legacy', {'name': 'Old yearly', 'billingCycle': 'yearly', 'price': 5000}),
       ],
       payments: samplePayments(),
-      platform: PlatformSettings(const {'platformName': 'Cafe POS', 'reminderDays': 7}),
+      platform: PlatformSettings(const {'platformName': 'BrandLift POS', 'reminderDays': 7}),
       loading: false,
     );
 

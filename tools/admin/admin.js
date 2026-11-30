@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Local one-off admin commands for the Cafe POS platform.
+ * Local one-off admin commands for the BrandLift POS platform.
  * Runs on YOUR machine with a service-account key; never shipped in the app.
  *
  *   GOOGLE_APPLICATION_CREDENTIALS=~/secrets/suratpos-admin.json node admin.js <command> ...
