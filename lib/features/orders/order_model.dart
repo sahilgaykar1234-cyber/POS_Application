@@ -31,6 +31,8 @@ class PosOrder {
   bool get isActive => !isCompleted && !isCancelled;
   bool get isVirtualTable => data['isVirtualTable'] == true;
   bool get hasNewItemsAdded => data['hasNewItemsAdded'] == true;
+  int get kitchenAckBatch => (data['kitchenAckBatch'] as num?)?.toInt() ?? 0;
+  int get kitchenBatch => (data['kitchenBatch'] as num?)?.toInt() ?? 0;
 
   List<Map<String, dynamic>> get items =>
       ((data['items'] as List?) ?? const []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();

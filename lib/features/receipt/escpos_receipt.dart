@@ -252,14 +252,12 @@ class EscPosReceipt {
         .replaceAll('paid_', '')
         .toUpperCase();
     _bold(true);
-    _lr(table, 'Mode: $mode');
+    _lr(table + ' :', 'Mode: $mode');
     _bold(false);
 
     final cname = _s(order['customerName']);
-    if (cname.isNotEmpty && cname.toLowerCase() != 'walk-in guest') {
-      _para('Customer: $cname');
-      final cphone = _s(order['customerPhone']);
-      if (cphone.isNotEmpty) _line(cphone);
+    if (cname.trim().isNotEmpty && cname.trim().toLowerCase() != 'walk-in guest') {
+      _para('Name: $cname');
     }
 
     // ---- Items ----
@@ -292,6 +290,11 @@ class EscPosReceipt {
         } else {
           _line(nameLines[i]);
         }
+      }
+      final note = _s(it['note']);
+      if (note.isNotEmpty) {
+        _align(0);
+        _para('  Note: $note');
       }
     }
     _divider();

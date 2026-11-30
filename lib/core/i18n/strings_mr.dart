@@ -181,6 +181,7 @@ const Map<String, String> kMr = {
   'Customer data': 'ग्राहक डेटा',
   'Customer data removed from {0} old bills': '{0} जुन्या बिलांमधून ग्राहक डेटा काढला',
   'Customer mobile number': 'ग्राहकाचा मोबाइल नंबर',
+  'Customer name': 'ग्राहकाचे नाव',
   'Customer name *': 'ग्राहकाचे नाव *',
   'Customer names and numbers on bills older than {0} months will be cleared. Bills, amounts and reports stay. This cannot be undone.': '{0} महिन्यांपेक्षा जुन्या बिलांवरील ग्राहकांची नावे आणि नंबर काढले जातील. बिले, रक्कम आणि रिपोर्ट राहतील. हे परत करता येणार नाही.',
   'Customer report': 'ग्राहक रिपोर्ट',

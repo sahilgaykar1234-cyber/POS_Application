@@ -181,6 +181,7 @@ const Map<String, String> kGu = {
   'Customer data': 'ગ્રાહક ડેટા',
   'Customer data removed from {0} old bills': '{0} જૂના બિલમાંથી ગ્રાહક ડેટા કાઢ્યો',
   'Customer mobile number': 'ગ્રાહકનો મોબાઇલ નંબર',
+  'Customer name': 'ગ્રાહકનું નામ',
   'Customer name *': 'ગ્રાહકનું નામ *',
   'Customer names and numbers on bills older than {0} months will be cleared. Bills, amounts and reports stay. This cannot be undone.': '{0} મહિનાથી જૂના બિલમાંથી ગ્રાહકોના નામ અને નંબર નીકળી જશે. બિલ, રકમ અને રિપોર્ટ રહેશે. આ પાછું નહીં થાય.',
   'Customer report': 'ગ્રાહક રિપોર્ટ',

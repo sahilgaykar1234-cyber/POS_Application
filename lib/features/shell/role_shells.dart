@@ -158,8 +158,9 @@ class _ManagerShellState extends State<ManagerShell> {
   @override
   Widget build(BuildContext context) {
     final cafeId = FirestorePaths.activeCafeId;
-    return _ShellFrame(
-      roleLabel: tr('Manager'),
+    return OrderAlertsHost(
+      child: _ShellFrame(
+        roleLabel: tr('Manager'),
       // Navigation at the bottom on every screen size (as in the original app).
       bottomNav: true,
       index: _i,
@@ -188,6 +189,7 @@ class _ManagerShellState extends State<ManagerShell> {
         (_) => const CustomersScreen(),
         (_) => const SettingsScreen(),
       ],
+      ),
     );
   }
 }
