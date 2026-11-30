@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/tokens.dart';
+import 'startup_loading.dart';
 import 'package:pos_app/core/i18n/tr.dart';
 
 /// Full-screen message with an optional action, used for loading/blocked/
@@ -18,8 +19,11 @@ class MessageScreen extends StatelessWidget {
     this.onSecondary,
   });
 
-  /// Plain loading screen.
-  static Widget loading([String text = 'Loading…']) => Builder(
+  /// Plain loading screen. While the app is starting it sits under the
+  /// startup splash (see [StartupLoading]), so start-up shows one splash.
+  static Widget loading([String text = 'Loading…']) => StartupLoader(child: _loading(text));
+
+  static Widget _loading(String text) => Builder(
         builder: (context) => Scaffold(
           backgroundColor: context.palette.canvas,
           body: Center(

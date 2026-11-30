@@ -12,11 +12,9 @@ import 'core/widgets/splash_screen.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Build the init future but do NOT await it here — the SplashScreen will
-  // run animations in parallel and navigate when both are ready.
-  final initFuture = _initApp();
-
-  runApp(PosApp(initFuture: initFuture));
+  // Start-up (Firebase etc.) runs inside the SplashScreen, in parallel with
+  // its animation; on failure it shows the error with a "Try again" button.
+  runApp(const PosApp(init: _initApp));
 }
 
 /// Full async initialisation: Firebase → Firestore settings → Theme → Language.
@@ -56,55 +54,10 @@ Future<void> _startFirebase() async {
   );
 }
 
-/// Shown instead of a blank page when the app cannot connect at start-up.
-class StartupErrorApp extends StatelessWidget {
-  const StartupErrorApp({super.key, required this.error});
-  final Object error;
-
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.light(),
-      home: Scaffold(
-        body: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.cloud_off_rounded, size: 48, color: Color(0xFFC2410C)),
-                  const SizedBox(height: 16),
-                  Text(tr('Could not start BrandLift POS'), textAlign: TextAlign.center, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 8),
-                  Text(
-                    tr('Please check the internet connection and try again. On iPhone, don\'t use Private browsing and turn off content blockers for this site.'),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 20),
-                  FilledButton.icon(
-                    onPressed: () => main(),
-                    icon: const Icon(Icons.refresh),
-                    label: Text(tr('Try again')),
-                  ),
-                  const SizedBox(height: 16),
-                  Text('$error', textAlign: TextAlign.center, style: const TextStyle(fontSize: 11, color: Colors.black54)),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class PosApp extends StatelessWidget {
-  const PosApp({super.key, required this.initFuture});
+  const PosApp({super.key, required this.init});
 
-  final Future<void> initFuture;
+  final Future<void> Function() init;
 
   @override
   Widget build(BuildContext context) {
@@ -123,7 +76,7 @@ class PosApp extends StatelessWidget {
         supportedLocales: [for (final l in AppLanguage.values) l.locale],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         // Show the animated splash first; it navigates to AuthGate when ready.
-        home: SplashScreen(initFuture: initFuture),
+        home: SplashScreen(init: init),
       ),
     );
   }

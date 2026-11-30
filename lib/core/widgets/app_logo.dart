@@ -163,6 +163,14 @@ class BrandMark extends StatelessWidget {
         filterQuality: FilterQuality.high,
         color: Colors.white,
         colorBlendMode: BlendMode.srcIn,
+        // Never show a broken-image box if the asset can't be loaded
+        // (e.g. a stale web cache right after a deploy): fall back to a "B".
+        errorBuilder: (_, _, _) => FittedBox(
+          child: Text(
+            'B',
+            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: size * 0.5),
+          ),
+        ),
       ),
     );
   }
