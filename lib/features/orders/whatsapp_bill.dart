@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../grow/bill_promo.dart';
 import 'bill_numbers.dart';
 
 /// Sending a bill on WhatsApp the free way: we open WhatsApp (app or web)
@@ -65,6 +66,12 @@ String buildWhatsAppBill({
   final thanks = (settings?['thankYouMessage'] ?? '').toString().trim();
   b.writeln();
   b.write(thanks.isEmpty ? 'Thank you! Visit again.' : thanks);
+  if ((order['status'] ?? '').toString().toLowerCase() != 'cancelled') {
+    final promo = billPromoOf(settings?['billPromoText']);
+    if (promo.isNotEmpty) b.write('\n\n🎁 *$promo*');
+    final review = reviewLinkOrNull(settings?['googleReviewUrl']);
+    if (review != null) b.write('\n\n⭐ Loved it? Review us on Google: $review');
+  }
   return b.toString();
 }
 

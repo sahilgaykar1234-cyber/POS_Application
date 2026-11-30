@@ -22,7 +22,10 @@ import 'package:pos_app/core/i18n/tr.dart';
 
 /// Manager's "Today" dashboard. Everything is for the signed-in cafe only.
 class ManagerHomeScreen extends StatefulWidget {
-  const ManagerHomeScreen({super.key, required this.onNewOrder, required this.onOpenTables, this.onOpenOrders, this.ordersStream, this.settingsStream});
+  const ManagerHomeScreen({super.key, required this.onNewOrder, required this.onOpenTables, this.onOpenOrders, this.ordersStream, this.settingsStream, this.marketing});
+
+  /// Grow › Today's marketing card (shown under the day's numbers).
+  final Widget? marketing;
   final VoidCallback? onOpenOrders;
   final Stream<List<PosOrder>>? ordersStream;
   final Stream<BusinessSettings>? settingsStream;
@@ -106,6 +109,7 @@ class _ManagerHomeScreenState extends State<ManagerHomeScreen> {
           ],
         ),
         const SizedBox(height: Space.lg),
+        if (widget.marketing != null) widget.marketing!,
         _twoUp(
           context,
           SectionCard(

@@ -355,3 +355,17 @@ test('platform payee: readable by signed-in users, written by the Super Admin on
   await assertFails(setDoc(doc(ctx.managerA(), 'platform/payee'), { upiId: 'thief@okaxis' }));
   await assertFails(getDoc(doc(ctx.managerA(), 'platform/settings')));
 });
+
+test('customers added by hand: own cafe manager only, fields checked', async () => {
+  await seed();
+  const a = ctx.managerA();
+  await assertSucceeds(setDoc(doc(a, 'cafes/A/customers/9825012345'), { name: 'Asha', phone: '9825012345', note: 'birthday 12 Mar', marketingOptIn: false, source: 'manual' }));
+  await assertSucceeds(getDoc(doc(a, 'cafes/A/customers/9825012345')));
+  await assertFails(setDoc(doc(a, 'cafes/A/customers/x'), { name: '' }));
+  await assertFails(setDoc(doc(a, 'cafes/A/customers/x'), { name: 'A', isAdmin: true }));
+  await assertFails(setDoc(doc(a, 'cafes/A/customers/x'), { name: 'A', note: 'x'.repeat(301) }));
+  await assertFails(getDoc(doc(ctx.managerB(), 'cafes/A/customers/9825012345')));
+  await assertFails(setDoc(doc(ctx.managerB(), 'cafes/A/customers/y'), { name: 'B' }));
+  await assertFails(setDoc(doc(ctx.captainA(), 'cafes/A/customers/z'), { name: 'C' }));
+  await assertSucceeds(deleteDoc(doc(a, 'cafes/A/customers/9825012345')));
+});

@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../core/auth/auth_service.dart';
 import '../../core/data/firestore_paths.dart';
+import '../customers/customer_records.dart';
 import '../../core/services/audit_service.dart';
 import '../../core/utils/business_day.dart';
 import 'bill.dart';
@@ -498,8 +499,13 @@ class OrderService {
     required double? cashReceived,
     required bool complete,
     bool assignBillNumber = true,
+    String offerName = '',
+    bool marketingOptIn = false,
   }) {
+    final offer = offerName.trim();
     return _patchOrder(order, assignBillNumber: assignBillNumber, (cur) {
+      // Consent is only meaningful with a phone number on the bill.
+      final optIn = marketingOptIn && (cur['customerPhone'] ?? '').toString().trim().isNotEmpty;
       final bill = Bill.compute(
         items: ((cur['items'] as List?) ?? const []).whereType<Map>().map(
           (e) => Map<String, dynamic>.from(e),
@@ -528,8 +534,13 @@ class OrderService {
             ),
           if (complete) 'status': 'completed',
           if (complete) 'kitchenStatus': 'completed',
+          // Grow: which offer brought this bill, and WhatsApp offers consent.
+          if (offer.isNotEmpty) 'offerName': offer,
+          if (optIn) 'marketingOptIn': true,
         },
         remove: {
+          if (offer.isEmpty) 'offerName',
+          if (!optIn) 'marketingOptIn',
           if (discountType == DiscountType.none) ...[
             'discountType',
             'discountValue',
@@ -674,7 +685,7 @@ class OrderService {
     final phone = rawPhone.trim().replaceAll(RegExp(r'\D'), '');
     if (phone.length != 10) return null;
     final snap = await _orders.where('customerPhone', isEqualTo: phone).get();
-    if (snap.docs.isEmpty) return null;
+    if (snap.docs.isEmpty) return _savedCustomer(phone);
 
     final docs = snap.docs.toList()
       ..sort((a, b) {
@@ -701,7 +712,7 @@ class OrderService {
         break;
       }
     }
-    if (validName.isEmpty) return null;
+    if (validName.isEmpty) return _savedCustomer(phone);
     final last = docs.first.data();
     final items = ((last['items'] as List?) ?? const [])
         .whereType<Map>()
@@ -712,6 +723,16 @@ class OrderService {
       items,
       (last['createdAt'] as Timestamp?)?.toDate(),
     );
+  }
+}
+
+/// A customer added by hand (Customers › Add / Import) with no bill yet.
+Future<KnownCustomer?> _savedCustomer(String phone) async {
+  try {
+    final c = await CustomerRecords.instance.byPhone(phone);
+    return c == null || c.name.trim().isEmpty ? null : KnownCustomer(c.name.trim(), const [], null);
+  } catch (_) {
+    return null;
   }
 }
 

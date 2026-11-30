@@ -189,7 +189,7 @@ void main() {
       expect(c.length, 1);
       expect(c.first.orders, 2);
       expect(c.first.spent, 160);
-      expect(c.first.lastOrder.id, 'abcdef2');
+      expect(c.first.lastOrder!.id, 'abcdef2');
     });
 
     test('sales CSV keeps the original columns', () {

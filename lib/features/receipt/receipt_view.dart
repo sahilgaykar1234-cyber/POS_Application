@@ -1,9 +1,11 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../core/theme/app_theme.dart';
 
+import '../grow/bill_promo.dart';
 import 'receipt_data.dart';
 
 /// The bill as the customer sees it: a white paper receipt that looks the
@@ -154,6 +156,31 @@ class ReceiptView extends StatelessWidget {
               const _Rule(),
               for (final t in [r.thanks, r.footer])
                 if (t.isNotEmpty) Text(t, textAlign: TextAlign.center, style: base.copyWith(fontWeight: FontWeight.w600)),
+            ],
+
+            // Grow › bill promotions
+            if (r.promo.isNotEmpty) ...[
+              const _Rule(),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                decoration: BoxDecoration(border: Border.all(color: _ink, width: 1.2), borderRadius: BorderRadius.circular(4)),
+                child: Text(r.promo, textAlign: TextAlign.center, style: base.copyWith(fontWeight: FontWeight.w700)),
+              ),
+            ],
+            if (r.reviewUrl != null) ...[
+              const SizedBox(height: 10),
+              Center(
+                child: QrImageView(
+                  data: r.reviewUrl!,
+                  size: 112,
+                  padding: EdgeInsets.zero,
+                  backgroundColor: Colors.white,
+                  eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.square, color: _ink),
+                  dataModuleStyle: const QrDataModuleStyle(dataModuleShape: QrDataModuleShape.square, color: _ink),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(kReviewQrCaption, textAlign: TextAlign.center, style: base.copyWith(color: _muted, fontSize: 11)),
             ],
           ],
         ),

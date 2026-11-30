@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../grow/bill_promo.dart';
 import '../orders/bill_numbers.dart';
 
 /// Everything a receipt shows, taken ONLY from the saved order (prices,
@@ -18,6 +19,8 @@ class ReceiptData {
     required this.header,
     required this.footer,
     required this.thanks,
+    required this.promo,
+    required this.reviewUrl,
     required this.billNo,
     required this.orderRef,
     required this.createdAt,
@@ -54,6 +57,10 @@ class ReceiptData {
   final String header;
   final String footer;
   final String thanks;
+
+  /// Grow › bill promotions ('' / null when not set).
+  final String promo;
+  final String? reviewUrl;
 
   // Order.
   final String billNo;
@@ -170,6 +177,9 @@ class ReceiptData {
       header: s(settings?['receiptHeader']),
       footer: s(settings?['receiptFooter']),
       thanks: s(settings?['thankYouMessage']),
+      // Not on cancelled bills: they are records, not customer hand-outs.
+      promo: s(order['status']).toLowerCase() == 'cancelled' ? '' : billPromoOf(settings?['billPromoText']),
+      reviewUrl: s(order['status']).toLowerCase() == 'cancelled' ? null : reviewLinkOrNull(settings?['googleReviewUrl']),
       billNo: displayBillNo(order, orderId),
       orderRef: orderId.isEmpty ? '' : '#${orderId.substring(0, orderId.length < 6 ? orderId.length : 6).toUpperCase()}',
       createdAt: t(order['createdAt']),

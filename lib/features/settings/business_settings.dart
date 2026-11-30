@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../core/data/firestore_paths.dart';
 import '../../core/utils/business_day.dart';
+import '../grow/grow_offers.dart';
 
 /// The cafe's business & receipt settings (cafes/{id}/settings/business).
 /// Field names are unchanged from the original app.
@@ -29,6 +30,16 @@ class BusinessSettings {
   String get receiptHeader => _s('receiptHeader', '');
   String get receiptFooter => _s('receiptFooter', 'Visit Again!');
   String get thankYouMessage => _s('thankYouMessage', 'Thank You!');
+  /// Grow › bill promotions: an offer line printed on every bill
+  /// ("Show this bill on your next visit for 10% off") and the cafe's Google
+  /// review link (printed as a QR code). Empty = not shown.
+  String get billPromoText => _s('billPromoText').trim();
+  String get googleReviewUrl => _s('googleReviewUrl').trim();
+
+  /// Grow › Offers the staff can tag a bill with at billing (e.g. "Happy
+  /// Hour"), to see later how many bills each offer brought.
+  List<String> get growOffers => offerNamesOf(data['growOffers']);
+
   bool get showGst => data['showGst'] == true;
   double get gstPercent => double.tryParse(_s('gstPercentage', '5')) ?? 5.0;
   String get currencySymbol => _s('currencySymbol', '₹');
@@ -67,6 +78,8 @@ class BusinessSettings {
         'receiptHeader': receiptHeader,
         'receiptFooter': receiptFooter,
         'thankYouMessage': thankYouMessage,
+        'billPromoText': billPromoText,
+        'googleReviewUrl': googleReviewUrl,
         'showGst': showGst,
         'gstPercentage': _s('gstPercentage', '5'),
       };

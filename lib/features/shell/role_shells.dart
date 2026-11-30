@@ -9,6 +9,9 @@ import '../../core/theme/tokens.dart';
 import '../../core/web/favicon.dart';
 import '../../core/widgets/confirm_dialog.dart';
 import '../customers/customers_screen.dart';
+import '../grow/grow_intro.dart';
+import '../grow/grow_screen.dart';
+import '../grow/today_card.dart';
 import '../kitchen/kitchen_screen.dart';
 import '../kitchen/order_alerts_host.dart';
 import '../manager/manager_home_screen.dart';
@@ -146,11 +149,37 @@ class ManagerShell extends StatefulWidget {
 
 class _ManagerShellState extends State<ManagerShell> {
   int _i = 0;
+  bool _growNew = false;
 
   static const _tables = 1;
   static const _orders = 3;
+  static const _grow = 8;
 
-  void _go(int i) => setState(() => _i = i);
+  void _go(int i) {
+    setState(() {
+      _i = i;
+      if (i == _grow) _growNew = false;
+    });
+    if (i == _grow) GrowIntro.markTabOpened();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _introduceGrow();
+  }
+
+  /// Once per person: a short "New: Grow" popup, and a NEW tag on the tab
+  /// until they open it.
+  Future<void> _introduceGrow() async {
+    final tag = await GrowIntro.showNewTag();
+    if (mounted && tag) setState(() => _growNew = true);
+    if (!await GrowIntro.shouldShowPopup()) return;
+    // Let the dashboard appear first.
+    await Future<void>.delayed(const Duration(milliseconds: 800));
+    if (!mounted || _i != 0) return;
+    if (await showGrowIntro(context) && mounted) _go(_grow);
+  }
 
   /// Opens a new order screen (kept for the dashboard API; tables are the usual way in).
   void _newOrder() => Navigator.push(context, MaterialPageRoute(builder: (_) => const PosScreen(standalone: true)));
@@ -176,10 +205,16 @@ class _ManagerShellState extends State<ManagerShell> {
         ShellDestination(icon: Icons.restaurant_menu_outlined, selectedIcon: Icons.restaurant_menu, label: tr('Menu'), onMobileBar: true),
         ShellDestination(icon: Icons.insights_outlined, selectedIcon: Icons.insights, label: tr('Reports')),
         ShellDestination(icon: Icons.groups_outlined, selectedIcon: Icons.groups, label: tr('Customers')),
+        ShellDestination(icon: Icons.campaign_outlined, selectedIcon: Icons.campaign, label: tr('Grow'), tag: _growNew ? tr('NEW') : null),
         ShellDestination(icon: Icons.settings_outlined, selectedIcon: Icons.settings, label: tr('Settings')),
       ],
       builders: [
-        (_) => ManagerHomeScreen(onNewOrder: _newOrder, onOpenTables: () => _go(_tables), onOpenOrders: () => _go(_orders)),
+        (_) => ManagerHomeScreen(
+              onNewOrder: _newOrder,
+              onOpenTables: () => _go(_tables),
+              onOpenOrders: () => _go(_orders),
+              marketing: const TodayMarketingCard(),
+            ),
         (_) => const OrdersBoardScreen(canDelete: true),
         (_) => const TakeawayScreen(),
         (_) => const OrdersScreen(),
@@ -187,6 +222,7 @@ class _ManagerShellState extends State<ManagerShell> {
         (_) => MenuManagementScreen(cafeId: cafeId),
         (_) => const ReportsScreen(),
         (_) => const CustomersScreen(),
+        (_) => const GrowScreen(),
         (_) => const SettingsScreen(),
       ],
       ),

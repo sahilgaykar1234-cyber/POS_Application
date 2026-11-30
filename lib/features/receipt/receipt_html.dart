@@ -1,3 +1,5 @@
+import '../grow/bill_promo.dart';
+import '../grow/qr_svg.dart';
 import 'receipt_data.dart';
 
 /// Paper the browser prints on. (USB ESC/POS printing is separate.)
@@ -46,6 +48,10 @@ hr { border: 0; border-top: 1px dashed #000; margin: 6px 0; }
 .total { font-size: ${base + 4}px; font-weight: 700; margin-top: 2px; }
 .paid { font-weight: 700; }
 .small { font-size: ${base - 1.5}px; }
+.promo { border: 1px solid #000; padding: 3px 4px; font-weight: 700; word-wrap: break-word; }
+.qr { margin-top: 6px; }
+.qr svg { display: block; margin: 0 auto 2px; }
+.qrcap { font-size: ${base - 1.5}px; }
 </style></head><body><div class="r">''');
 
   // Header
@@ -112,6 +118,11 @@ hr { border: 0; border-top: 1px dashed #000; margin: 6px 0; }
       b.write('<div>${_esc(t)}</div>');
     }
     b.write('</div>');
+  }
+  if (r.promo.isNotEmpty) b.write('<hr><div class="c promo">${_esc(r.promo)}</div>');
+  if (r.reviewUrl != null) {
+    final svg = qrSvg(r.reviewUrl!);
+    if (svg != null) b.write('<div class="c qr">$svg<div class="qrcap">${_esc(kReviewQrCaption)}</div></div>');
   }
   b.write('</div></body></html>');
   return b.toString();
