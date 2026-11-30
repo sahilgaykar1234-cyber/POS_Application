@@ -15,6 +15,9 @@ const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { ROLES, canManageUser, validateInvite } = require('./src/permissions');
 const { validateCafeInput } = require('./src/cafes');
 const { evaluateSubscription } = require('./src/subscriptions');
+const { defineSecret, defineString } = require('firebase-functions/params');
+const { randomUUID } = require('node:crypto');
+const social = require('./src/social');
 
 admin.initializeApp();
 const db = admin.firestore();
@@ -422,4 +425,151 @@ exports.checkSubscriptions = onSchedule({ schedule: 'every day 06:00', timeZone:
     }
   }
   console.log(`checkSubscriptions: ${cafes.size} cafes, ${expired} newly expired, ${reminders} reminders`);
+});
+
+
+// ============================================================================
+// Grow › one-tap posting to the cafe's Facebook Page + Instagram.
+//
+// Stored: cafes/{cafeId}/private/social (Page token, never sent to the app;
+// security rules give cafe staff no access to it). Each post puts the file
+// in tmp-posts/… only until Meta has fetched it, then deletes it.
+//
+// Set up (once): firebase functions:secrets:set META_APP_SECRET
+//                and META_APP_ID / META_GRAPH_VERSION in functions/.env
+// ============================================================================
+
+const META_APP_SECRET = defineSecret('META_APP_SECRET');
+const META_APP_ID = defineString('META_APP_ID', { default: '' });
+const META_GRAPH_VERSION = defineString('META_GRAPH_VERSION', { default: 'v23.0' });
+
+const socialDoc = (cafeId) => db.doc(`cafes/${cafeId}/private/social`);
+
+/** Only the cafe's Manager login connects and posts. */
+function requireCafeManager(request) {
+  const caller = requireCaller(request);
+  if (caller.role !== 'manager' || typeof caller.cafeId !== 'string' || !caller.cafeId) {
+    throw new HttpsError('permission-denied', 'Only the cafe manager can do this.');
+  }
+  return caller;
+}
+
+function graphHttpsError(err) {
+  if (err instanceof HttpsError) return err;
+  if (err instanceof social.GraphError) return new HttpsError('failed-precondition', err.message);
+  console.error(err);
+  return new HttpsError('internal', 'Something went wrong. Please try again.');
+}
+
+exports.socialStatus = onCall(async (request) => {
+  const caller = requireCafeManager(request);
+  const snap = await socialDoc(caller.cafeId).get();
+  return social.publicStatus(snap.exists ? snap.data() : null);
+});
+
+exports.socialConnect = onCall({ secrets: [META_APP_SECRET] }, async (request) => {
+  const caller = requireCafeManager(request);
+  const parsed = social.validateConnectInput(request.data);
+  if (!parsed.ok) throw new HttpsError('invalid-argument', parsed.error);
+  const appId = META_APP_ID.value();
+  if (!appId) throw new HttpsError('failed-precondition', 'Facebook posting is not set up yet.');
+  try {
+    const version = META_GRAPH_VERSION.value();
+    const userToken = await social.exchangeCode({
+      fetchFn: fetch,
+      version,
+      appId,
+      appSecret: META_APP_SECRET.value(),
+      code: parsed.value.code,
+      redirectUri: parsed.value.redirectUri,
+    });
+    const pages = await social.listPages({ fetchFn: fetch, version, userToken });
+    if (pages.length === 0) {
+      throw new HttpsError('failed-precondition', 'No Facebook Page found. Create a Page for the cafe (and allow access to it), then connect again.');
+    }
+    const doc = {
+      pages,
+      selectedPageId: pages.length === 1 ? pages[0].id : null,
+      connectedBy: caller.uid,
+      connectedAt: admin.firestore.FieldValue.serverTimestamp(),
+    };
+    await socialDoc(caller.cafeId).set(doc);
+    await writeAudit({ action: 'social.connect', cafeId: caller.cafeId, actorUid: caller.uid, actorRole: caller.role, details: { pages: pages.length } });
+    return social.publicStatus(doc);
+  } catch (err) {
+    throw graphHttpsError(err);
+  }
+});
+
+exports.socialSelectPage = onCall(async (request) => {
+  const caller = requireCafeManager(request);
+  const pageId = request.data && typeof request.data.pageId === 'string' ? request.data.pageId : '';
+  const ref = socialDoc(caller.cafeId);
+  const snap = await ref.get();
+  const doc = snap.exists ? snap.data() : null;
+  if (!doc || !Array.isArray(doc.pages) || !doc.pages.some((p) => p.id === pageId)) {
+    throw new HttpsError('invalid-argument', 'Please connect again.');
+  }
+  await ref.update({ selectedPageId: pageId });
+  return social.publicStatus({ ...doc, selectedPageId: pageId });
+});
+
+exports.socialDisconnect = onCall(async (request) => {
+  const caller = requireCafeManager(request);
+  await socialDoc(caller.cafeId).delete();
+  await writeAudit({ action: 'social.disconnect', cafeId: caller.cafeId, actorUid: caller.uid, actorRole: caller.role });
+  return { connected: false };
+});
+
+exports.socialPublish = onCall({ timeoutSeconds: 300, memory: '512MiB' }, async (request) => {
+  const caller = requireCafeManager(request);
+  const parsed = social.validatePublishInput(request.data);
+  if (!parsed.ok) throw new HttpsError('invalid-argument', parsed.error);
+  const input = parsed.value;
+
+  const cafe = await db.collection('cafes').doc(caller.cafeId).get();
+  if (!cafe.exists || (cafe.data().status || 'active') !== 'active') {
+    throw new HttpsError('failed-precondition', 'This cafe is not active.');
+  }
+  const ref = socialDoc(caller.cafeId);
+  const snap = await ref.get();
+  const doc = snap.exists ? snap.data() : null;
+  const page = social.selectedPage(doc);
+  if (!page) throw new HttpsError('failed-precondition', 'Connect Facebook & Instagram in Grow first.');
+  const dayKey = new Date().toISOString().slice(0, 10);
+  const count = social.nextDailyCount(doc, dayKey);
+  if (!count.allowed) throw new HttpsError('resource-exhausted', `Up to ${social.MAX_POSTS_PER_DAY} posts a day.`);
+
+  const bucket = admin.storage().bucket();
+  const path = `tmp-posts/${caller.cafeId}/${randomUUID()}.${input.ext}`;
+  const token = randomUUID();
+  const file = bucket.file(path);
+  const posted = [];
+  const errors = { ...input.skipped };
+  try {
+    await file.save(input.buffer, {
+      resumable: false,
+      contentType: input.mimeType,
+      metadata: { metadata: { firebaseStorageDownloadTokens: token } },
+    });
+    const url = social.tempFileUrl(bucket.name, path, token);
+    const version = META_GRAPH_VERSION.value();
+    for (const target of input.targets) {
+      try {
+        const args = { fetchFn: fetch, version, page, url, isVideo: input.isVideo, caption: input.caption };
+        if (target === 'facebook') await social.publishToFacebook(args);
+        else await social.publishToInstagram({ ...args, sleep: (ms) => new Promise((r) => setTimeout(r, ms)) });
+        posted.push(target);
+      } catch (err) {
+        errors[target] = err.message || 'Could not post.';
+        if (err.code === 190) errors[target] = 'The Facebook connection has expired. Please connect again in Grow.';
+      }
+    }
+  } finally {
+    // The temporary copy is never kept.
+    await file.delete({ ignoreNotFound: true }).catch((e) => console.error('tmp delete', path, e));
+  }
+  await ref.update({ posts: count.value });
+  await writeAudit({ action: 'social.post', cafeId: caller.cafeId, actorUid: caller.uid, actorRole: caller.role, details: { posted, failed: Object.keys(errors) } });
+  return { posted, errors };
 });

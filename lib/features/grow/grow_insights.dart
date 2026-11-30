@@ -63,7 +63,12 @@ class SalesInsights {
     this.together,
     this.quietSlot,
     this.quietDay,
+    this.topItems = const [],
   });
+
+  /// Best sellers of the 4 weeks, most sold first (up to 7), even when
+  /// there are too few bills for patterns.
+  final List<ItemStat> topItems;
 
   final int ordersInWindow;
   final int orders7;
@@ -102,8 +107,6 @@ class SalesInsights {
       sales7: sales(last7),
       salesPrev7: sales(prev7),
     );
-    if (!base.enoughData) return base;
-
     final match = MenuMatcher(menu);
     final qty28 = <String, int>{}, qty7 = <String, int>{}, qtyPrev7 = <String, int>{};
     final pairs = <String, int>{};
@@ -126,6 +129,21 @@ class SalesInsights {
           pairs[k] = (pairs[k] ?? 0) + 1;
         }
       }
+    }
+
+    final top = (qty28.entries.toList()..sort((a, b) => b.value != a.value ? b.value.compareTo(a.value) : match.byId[a.key]!.name.compareTo(match.byId[b.key]!.name)))
+        .take(7)
+        .map((e) => ItemStat(match.byId[e.key]!, e.value))
+        .toList();
+    if (!base.enoughData) {
+      return SalesInsights(
+        ordersInWindow: base.ordersInWindow,
+        orders7: base.orders7,
+        ordersPrev7: base.ordersPrev7,
+        sales7: base.sales7,
+        salesPrev7: base.salesPrev7,
+        topItems: top,
+      );
     }
 
     // Best seller (4 weeks).
@@ -175,6 +193,7 @@ class SalesInsights {
       together: together,
       quietSlot: _quietSlot(window),
       quietDay: _quietDay(window, from28, end),
+      topItems: top,
     );
   }
 

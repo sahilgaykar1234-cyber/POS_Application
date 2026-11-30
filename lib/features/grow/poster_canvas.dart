@@ -138,6 +138,7 @@ class PosterCanvas extends StatelessWidget {
   Widget _middle(PosterTheme t, List<Uint8List> photos, bool story) {
     final title = recipe.title.trim();
     final offer = recipe.offer.trim();
+    if (recipe.template == PosterTemplate.dailyFlyer) return _menuBoard(t, title, story);
     if (photos.isEmpty) {
       // Big type poster.
       return Column(
@@ -195,6 +196,38 @@ class PosterCanvas extends StatelessWidget {
           Text(title, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: _style(story ? 76 : 62, t.ink, weight: FontWeight.w800)),
         ],
       ],
+    );
+  }
+
+  /// Counter flyer: one dish per line, "Name — ₹price".
+  Widget _menuBoard(PosterTheme t, String title, bool story) {
+    final lines = title.split('\n').map((l) => l.trim()).where((l) => l.isNotEmpty).take(6).toList();
+    final fs = story ? 58.0 : 48.0;
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: 44, vertical: story ? 48 : 28),
+      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(36), border: Border.all(color: t.accent.withValues(alpha: 0.6), width: 3)),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+        children: [
+          for (final l in lines)
+            Builder(builder: (_) {
+              final i = l.lastIndexOf(' — ');
+              final name = i < 0 ? l : l.substring(0, i);
+              final price = i < 0 ? '' : l.substring(i + 3);
+              return Row(
+                children: [
+                  Icon(Icons.circle, size: fs * 0.3, color: t.accent),
+                  const SizedBox(width: 20),
+                  Expanded(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: _style(fs, t.ink, weight: FontWeight.w700))),
+                  if (price.isNotEmpty) ...[
+                    const SizedBox(width: 20),
+                    Text(price, style: _style(fs, t.accent, weight: FontWeight.w800)),
+                  ],
+                ],
+              );
+            }),
+        ],
+      ),
     );
   }
 

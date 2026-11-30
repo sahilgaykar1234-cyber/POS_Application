@@ -87,3 +87,146 @@ Future<Uint8List?> fetchBytes(String url) async {
 
 /// Opens [url] in a new tab.
 void openInNewTab(String url) => web.window.open(url, '_blank');
+
+/// The web address the app runs on, e.g. "https://suratpos.web.app".
+String currentOrigin() => web.window.location.origin;
+
+/// A short video made in the browser.
+class RecordedVideo {
+  const RecordedVideo(this.bytes, this.mimeType);
+  final Uint8List bytes;
+  final String mimeType;
+  bool get isMp4 => mimeType.contains('mp4');
+}
+
+Future<web.HTMLImageElement> _loadImage(Uint8List bytes, String mime) async {
+  final blob = web.Blob([bytes.toJS].toJS, web.BlobPropertyBag(type: mime));
+  final url = web.URL.createObjectURL(blob);
+  try {
+    final img = web.HTMLImageElement()..src = url;
+    await img.decode().toDart;
+    return img;
+  } finally {
+    Timer(const Duration(seconds: 5), () => web.URL.revokeObjectURL(url));
+  }
+}
+
+/// PNG → JPEG (Instagram only accepts JPEG photos). Null if it fails.
+Future<Uint8List?> pngToJpeg(Uint8List png, {double quality = 0.92}) async {
+  try {
+    final img = await _loadImage(png, 'image/png');
+    final canvas = web.document.createElement('canvas') as web.HTMLCanvasElement
+      ..width = img.naturalWidth
+      ..height = img.naturalHeight;
+    final ctx = canvas.getContext('2d') as web.CanvasRenderingContext2D;
+    ctx.fillStyle = '#ffffff'.toJS;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0);
+    final done = Completer<web.Blob?>();
+    canvas.toBlob(((web.Blob? b) => done.complete(b)).toJS, 'image/jpeg', quality.toJS);
+    final blob = await done.future.timeout(const Duration(seconds: 10));
+    if (blob == null) return null;
+    return (await blob.arrayBuffer().toDart).toDart.asUint8List();
+  } catch (_) {
+    return null;
+  }
+}
+
+/// Best video type this browser can record: MP4 first (Instagram needs
+/// it), else WebM. Null if it can't record at all.
+String? recordableVideoType() {
+  try {
+    for (final t in const ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm']) {
+      if (web.MediaRecorder.isTypeSupported(t)) return t;
+    }
+  } catch (_) {}
+  return null;
+}
+
+/// A [seconds]-long vertical video from a poster image: a slow zoom-in with
+/// a fade at the start ("Ken Burns"), recorded in the browser – nothing is
+/// uploaded. Null if this browser can't record video.
+Future<RecordedVideo?> zoomVideo(Uint8List png, {int seconds = 8, int fps = 30}) async {
+  final type = recordableVideoType();
+  if (type == null) return null;
+  try {
+    final img = await _loadImage(png, 'image/png');
+    final w = img.naturalWidth, h = img.naturalHeight;
+    final canvas = web.document.createElement('canvas') as web.HTMLCanvasElement
+      ..width = w
+      ..height = h;
+    final ctx = canvas.getContext('2d') as web.CanvasRenderingContext2D;
+    void frame(double t) {
+      // t: 0..1. Ease-out zoom from 100 % to 108 %, fade in over the first 0.4 s.
+      final e = 1 - (1 - t) * (1 - t);
+      final scale = 1 + 0.08 * e;
+      final dw = w * scale, dh = h * scale;
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = '#000000'.toJS;
+      ctx.fillRect(0, 0, w, h);
+      ctx.globalAlpha = (t * seconds / 0.4).clamp(0, 1).toDouble();
+      ctx.drawImage(img, (w - dw) / 2, (h - dh) / 2, dw, dh);
+      ctx.globalAlpha = 1;
+    }
+
+    frame(0);
+    final stream = canvas.captureStream(fps);
+    final recorder = web.MediaRecorder(stream, web.MediaRecorderOptions(mimeType: type, videoBitsPerSecond: 5000000));
+    final chunks = <web.Blob>[];
+    final stopped = Completer<void>();
+    recorder.ondataavailable = ((web.BlobEvent e) {
+      if (e.data.size > 0) chunks.add(e.data);
+    }).toJS;
+    recorder.onstop = ((web.Event _) => stopped.complete()).toJS;
+    recorder.start(1000);
+    final sw = Stopwatch()..start();
+    final total = seconds * 1000;
+    final ticker = Timer.periodic(Duration(milliseconds: (1000 / fps).round()), (_) {
+      frame((sw.elapsedMilliseconds / total).clamp(0, 1).toDouble());
+    });
+    await Future<void>.delayed(Duration(milliseconds: total + 150));
+    ticker.cancel();
+    recorder.stop();
+    await stopped.future.timeout(const Duration(seconds: 10));
+    for (final track in stream.getTracks().toDart) {
+      track.stop();
+    }
+    final blob = web.Blob(chunks.toJS, web.BlobPropertyBag(type: type.split(';').first));
+    final bytes = (await blob.arrayBuffer().toDart).toDart.asUint8List();
+    return bytes.isEmpty ? null : RecordedVideo(bytes, type.split(';').first);
+  } catch (_) {
+    return null;
+  }
+}
+
+/// Opens [url] in a popup (e.g. "Log in with Facebook") and waits for the
+/// page at our own origin to post back {code, state} or {error}. Null if
+/// the popup was blocked or closed.
+Future<Map<String, String>?> oauthPopup(String url, {Duration timeout = const Duration(minutes: 5)}) async {
+  final popup = web.window.open(url, 'brandlift_connect', 'width=600,height=720');
+  if (popup == null) return null;
+  final done = Completer<Map<String, String>?>();
+  final origin = web.window.location.origin;
+  final JSFunction handler = ((web.MessageEvent e) {
+    if (e.origin != origin || done.isCompleted) return;
+    final data = e.data.dartify();
+    if (data is Map && data['type'] == 'brandlift-oauth') {
+      done.complete({for (final k in ['code', 'state', 'error']) if (data[k] != null) k: data[k].toString()});
+    }
+  }).toJS;
+  web.window.addEventListener('message', handler);
+  final watch = Timer.periodic(const Duration(milliseconds: 700), (_) {
+    if (popup.closed && !done.isCompleted) {
+      // Give a just-sent message a moment to arrive.
+      Timer(const Duration(milliseconds: 500), () {
+        if (!done.isCompleted) done.complete(null);
+      });
+    }
+  });
+  try {
+    return await done.future.timeout(timeout, onTimeout: () => null);
+  } finally {
+    watch.cancel();
+    web.window.removeEventListener('message', handler);
+  }
+}

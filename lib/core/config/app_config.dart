@@ -10,6 +10,30 @@ class AppConfig {
   static const String functionsRegion = 'asia-south1';
 
   // ---------------------------------------------------------------------------
+  // One-tap posting to Facebook & Instagram (Grow › Today).
+  //
+  // The App ID of BrandLift's Meta (Facebook) developer app. It is public;
+  // the App Secret lives only in Cloud Functions (secret META_APP_SECRET).
+  // Empty = not set up yet: "Post" then uses the phone's share sheet.
+  // Must match META_APP_ID in functions/.env and the Graph API version there.
+  // ---------------------------------------------------------------------------
+  static const String metaAppId = '';
+  static const String metaGraphVersion = 'v23.0';
+
+  /// Permissions asked when a cafe connects its Facebook Page + Instagram.
+  static const List<String> metaScopes = [
+    'pages_show_list',
+    'pages_read_engagement',
+    'pages_manage_posts',
+    'business_management',
+    'instagram_basic',
+    'instagram_content_publish',
+  ];
+
+  /// Page Facebook sends the person back to (web/meta-callback.html).
+  static String metaRedirectUri(String origin) => '$origin/meta-callback.html';
+
+  // ---------------------------------------------------------------------------
   // Username logins (e.g. "flammywood" / "123").
   //
   // Firebase Auth needs an email and a 6+ character password, so a username

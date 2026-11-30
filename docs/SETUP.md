@@ -198,6 +198,17 @@ Manager › **Grow**. No new collections. What Grow writes in Firebase:
 | the bill itself | `marketingOptIn: true` | Customer agreed (box in *Settle bill*) – same write |
 | the customer's bills | `marketingOptIn: false` | *Stop messages* in Win back (cancelled bills skipped) |
 
+| Grow › Brand kit | `brandLang`, `brandTheme`, `instagramUrl` in the settings doc | Manager saves the brand kit |
+| `cafes/{id}/private/social` | Facebook Page token (server-only) | *Connect Facebook & Instagram* – see [META_SETUP.md](META_SETUP.md) |
+| Storage `tmp-posts/…` | the post's image/video | only while posting; deleted right after |
+
+**Today's marketing** (Dashboard and Grow): every day the app prepares up to
+3 ready posts (festival greetings, slow-day offers, combos, trending dishes,
+a dish-of-the-day reel, a Monday counter flyer, Sunday review ask) from the
+cafe's own sales. The merchant taps **Post** or **Skip**. What was posted or
+skipped is remembered on that device only. Posting an offer idea adds the
+offer to billing automatically.
+
 Insights and offer results use the orders the daily screens already load (no
 extra reads). *Win back regulars* reads the bills with `marketingOptIn ==
 true` once, when the list is opened. Remember to mention WhatsApp offers in

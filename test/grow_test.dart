@@ -166,10 +166,10 @@ void main() {
     test('damaged saved data never throws', () {
       expect(PosterRecipe.listFromJson('not json'), isEmpty);
       expect(PosterRecipe.listFromJson('{"a":1}'), isEmpty);
-      final r = PosterRecipe.listFromJson('[{"template":"nope","theme":99,"itemIds":[1,2,3,4],"size":7}]').single;
+      final r = PosterRecipe.listFromJson('[{"template":"nope","theme":99,"itemIds":[1,2,3,4,5,6],"size":7}]').single;
       expect(r.template, PosterTemplate.special);
       expect(r.theme, PosterTheme.all.length - 1);
-      expect(r.itemIds, ['1', '2']);
+      expect(r.itemIds, ['1', '2', '3', '4']); // at most 4 (counter flyer)
       expect(r.size, PosterSize.square);
     });
 

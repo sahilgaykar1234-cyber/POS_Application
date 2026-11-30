@@ -57,15 +57,18 @@ enum PosterTemplate {
   newItem,
   festival,
   reviewUs,
-  announcement;
+  announcement,
+
+  /// Counter / table flyer listing up to 4 dishes with prices.
+  dailyFlyer;
 
   static PosterTemplate from(Object? v) => values.firstWhere((t) => t.name == v, orElse: () => special);
 
   /// Templates that are about menu items (a photo and price are filled in).
-  bool get usesItems => this == special || this == combo || this == newItem;
+  bool get usesItems => this == special || this == combo || this == newItem || this == dailyFlyer;
 
   /// How many menu items can be picked.
-  int get maxItems => this == combo ? 2 : (usesItems ? 1 : 0);
+  int get maxItems => switch (this) { combo => 2, dailyFlyer => 4, _ => usesItems ? 1 : 0 };
 
   IconData get icon => switch (this) {
         special => Icons.star_rounded,
@@ -75,6 +78,7 @@ enum PosterTemplate {
         festival => Icons.celebration_rounded,
         reviewUs => Icons.reviews_rounded,
         announcement => Icons.campaign_rounded,
+        dailyFlyer => Icons.menu_book_rounded,
       };
 
   /// English name (shown through tr() in the POS screens).
@@ -86,6 +90,7 @@ enum PosterTemplate {
         festival => 'Festival greeting',
         reviewUs => 'Ask for Google reviews',
         announcement => 'Announcement',
+        dailyFlyer => 'Counter flyer',
       };
 }
 
@@ -192,7 +197,29 @@ class PosterTexts {
           title: shopName,
           detail: pick('Visit us today', 'आज ही आइए', 'આજે જ પધારો', 'आजच भेट द्या'),
         ),
+      PosterTemplate.dailyFlyer => PosterTexts(
+          headline: pick("This Week's Specials", 'इस हफ़्ते के स्पेशल', 'આ અઠવાડિયાના સ્પેશિયલ', 'या आठवड्याचे स्पेशल'),
+          detail: pick('Ask us – made fresh for you', 'पूछिए – आपके लिए ताज़ा बनाया', 'પૂછો – તમારા માટે તાજું બનાવેલું', 'विचारा – तुमच्यासाठी ताजे बनवलेले'),
+        ),
     };
+  }
+
+  /// Extra headlines the daily planner uses.
+  static String line(String key, PosterLang l) {
+    const m = {
+      'todayOnly': ['Today Only', 'सिर्फ़ आज', 'ફક્ત આજે', 'फक्त आज'],
+      'trending': ['Trending Now', 'अभी ट्रेंडिंग', 'હમણાં ટ્રેન્ડિંગ', 'सध्या ट्रेंडिंग'],
+      'chefsPick': ["Chef's Pick", 'शेफ़ की पसंद', 'શેફની પસંદ', 'शेफची निवड'],
+      'dishOfDay': ['Dish of the Day', 'आज की डिश', 'આજની ડિશ', 'आजची डिश'],
+      'weekendCombo': ['Weekend Combo', 'वीकेंड कॉम्बो', 'વીકેન્ડ કોમ્બો', 'वीकेंड कॉम्बो'],
+      'thankYou': ['Thank You!', 'धन्यवाद!', 'આભાર!', 'धन्यवाद!'],
+      'off15': ['15% OFF', '15% छूट', '15% છૂટ', '15% सूट'],
+      'mustTry': ['A must-try – loved by our regulars', 'ज़रूर चखें – हमारे नियमित ग्राहकों की पसंद', 'જરૂર ચાખો – અમારા નિયમિત ગ્રાહકોની પસંદ', 'नक्की चाखा – आमच्या नियमित ग्राहकांची आवड'],
+      'everyoneOrdering': ['Everyone is ordering it this week!', 'इस हफ़्ते सब यही ऑर्डर कर रहे हैं!', 'આ અઠવાડિયે બધા આ જ ઓર્ડર કરે છે!', 'या आठवड्यात सगळे हेच मागवत आहेत!'],
+      'thankReview': ['Thank you for your love this week. Tell us how we did!', 'इस हफ़्ते आपके प्यार के लिए धन्यवाद। बताइए हम कैसे रहे!', 'આ અઠવાડિયે તમારા પ્રેમ બદલ આભાર. કહો અમે કેવા રહ્યા!', 'या आठवड्यातील प्रेमाबद्दल धन्यवाद. सांगा आम्ही कसे होतो!'],
+    };
+    final v = m[key];
+    return v == null ? key : v[l.index];
   }
 }
 
@@ -302,6 +329,14 @@ class PosterRecipe {
     if (!template.usesItems || items.isEmpty) return copyWith(itemIds: const []);
     final use = items.take(template.maxItems).toList();
     double low(MenuItem i) => i.variants.isEmpty ? 0 : i.variants.map((v) => v.price).reduce((a, b) => a < b ? a : b);
+    if (template == PosterTemplate.dailyFlyer) {
+      // One dish per line: "Name — ₹price" (drawn as a menu board).
+      return copyWith(
+        itemIds: [for (final i in use) i.id],
+        title: [for (final i in use) low(i) > 0 ? '${i.name} — ₹${formatPrice(low(i))}' : i.name].join('\n'),
+        offer: '',
+      );
+    }
     final total = price ?? use.fold<double>(0, (s, i) => s + low(i));
     final text = '₹${formatPrice(total)}';
     return copyWith(
@@ -345,7 +380,7 @@ class PosterRecipe {
         title: _str(m['title']),
         offer: _str(m['offer']),
         detail: _str(m['detail']),
-        itemIds: (m['itemIds'] is List) ? (m['itemIds'] as List).map((e) => _str(e, 100)).where((e) => e.isNotEmpty).take(2).toList() : const [],
+        itemIds: (m['itemIds'] is List) ? (m['itemIds'] as List).map((e) => _str(e, 100)).where((e) => e.isNotEmpty).take(4).toList() : const [],
         usePhoto: m['usePhoto'] != false,
         qr: PosterQr.from(m['qr']),
         link: _str(m['link'], 500),
@@ -368,7 +403,18 @@ class PosterRecipe {
 }
 
 /// Text to paste with the poster on Instagram / Facebook / WhatsApp.
-String posterCaption(PosterRecipe r, {required String shopName, String phone = ''}) {
+const _cities = ['Surat', 'Ahmedabad', 'Vadodara', 'Rajkot', 'Gandhinagar', 'Bhavnagar', 'Navsari', 'Valsad', 'Vapi', 'Bharuch', 'Anand', 'Mumbai', 'Pune', 'Nashik', 'Nagpur', 'Thane', 'Delhi', 'Bengaluru', 'Bangalore', 'Hyderabad', 'Chennai', 'Kolkata', 'Jaipur', 'Indore', 'Udaipur'];
+
+/// City named in the cafe's address (for a local hashtag), or null.
+String? cityOf(String address) {
+  final a = address.toLowerCase();
+  for (final c in _cities) {
+    if (RegExp('\\b${c.toLowerCase()}\\b').hasMatch(a)) return c;
+  }
+  return null;
+}
+
+String posterCaption(PosterRecipe r, {required String shopName, String phone = '', String address = ''}) {
   final lines = <String>[
     [r.headline, r.title].where((s) => s.trim().isNotEmpty).join(' – '),
     if (r.offer.trim().isNotEmpty) r.offer.trim(),
@@ -378,6 +424,17 @@ String posterCaption(PosterRecipe r, {required String shopName, String phone = '
     if (phone.trim().isNotEmpty) '📞 ${phone.trim()}',
   ];
   final tag = shopName.replaceAll(RegExp(r'[^A-Za-z0-9]'), '');
-  final tags = ['#cafe', '#food', if (tag.isNotEmpty) '#$tag', if (r.template == PosterTemplate.festival) '#festival', if (r.template == PosterTemplate.combo) '#combo'];
+  final city = cityOf(address);
+  final tags = [
+    if (tag.isNotEmpty) '#$tag',
+    if (city != null) '#${city}Food',
+    if (city != null) '#${city}Cafe',
+    '#cafe',
+    '#foodie',
+    if (r.template == PosterTemplate.festival) '#festival',
+    if (r.template == PosterTemplate.combo) '#combo',
+    if (r.template == PosterTemplate.happyHour) '#happyhour',
+    if (r.template == PosterTemplate.newItem) '#newonthemenu',
+  ];
   return [...lines, '', tags.join(' ')].join('\n').replaceAll(RegExp(r'\n{3,}'), '\n\n').trim();
 }

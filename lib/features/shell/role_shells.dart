@@ -10,6 +10,7 @@ import '../../core/web/favicon.dart';
 import '../../core/widgets/confirm_dialog.dart';
 import '../customers/customers_screen.dart';
 import '../grow/grow_screen.dart';
+import '../grow/today_card.dart';
 import '../kitchen/kitchen_screen.dart';
 import '../kitchen/order_alerts_host.dart';
 import '../manager/manager_home_screen.dart';
@@ -180,7 +181,12 @@ class _ManagerShellState extends State<ManagerShell> {
         ShellDestination(icon: Icons.settings_outlined, selectedIcon: Icons.settings, label: tr('Settings')),
       ],
       builders: [
-        (_) => ManagerHomeScreen(onNewOrder: _newOrder, onOpenTables: () => _go(_tables), onOpenOrders: () => _go(_orders)),
+        (_) => ManagerHomeScreen(
+              onNewOrder: _newOrder,
+              onOpenTables: () => _go(_tables),
+              onOpenOrders: () => _go(_orders),
+              marketing: const TodayMarketingCard(),
+            ),
         (_) => const OrdersBoardScreen(canDelete: true),
         (_) => const TakeawayScreen(),
         (_) => const OrdersScreen(),

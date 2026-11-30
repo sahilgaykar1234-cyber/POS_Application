@@ -19,6 +19,7 @@ import 'grow_winback_screen.dart';
 import 'poster_editor_screen.dart';
 import 'poster_models.dart';
 import 'poster_store.dart';
+import 'today_card.dart';
 import 'package:pos_app/core/i18n/tr.dart';
 
 /// Grow: marketing tools that use what the POS already knows. Everything is
@@ -124,6 +125,13 @@ class _GrowScreenState extends State<GrowScreen> {
                       title: tr('Grow'),
                       subtitle: tr('Posters and promotions for your cafe. Made on this device – nothing is uploaded.'),
                     ),
+                    if (s.hasData && m.hasData && o.hasData)
+                      TodayMarketingCard(
+                        cafeId: _cafeId,
+                        saveSettings: widget.saveSettings,
+                        now: widget.now,
+                        data: (settings: s.data!, menu: m.data!, orders: o.data!),
+                      ),
                     if (o.hasData && m.hasData)
                       _InsightsCard(
                         insights: SalesInsights.compute(o.data!, _m, now: widget.now),
@@ -133,6 +141,8 @@ class _GrowScreenState extends State<GrowScreen> {
                       ),
                     _templates(context),
                     if (_saved.isNotEmpty) _savedCard(context),
+                    BrandKitCard(settings: _s, loaded: s.hasData, save: save),
+                    const SocialAccountsCard(),
                     GrowOffersCard(settings: _s, loaded: s.hasData, orders: o.data, save: save),
                     _winBackCard(context, o.data),
                     BillPromoCard(
@@ -191,6 +201,7 @@ class _GrowScreenState extends State<GrowScreen> {
           PosterTemplate.festival => tr('Diwali, Uttarayan, Holi and more'),
           PosterTemplate.reviewUs => tr('Table card with your Google review QR'),
           PosterTemplate.announcement => tr('Opening, new timings, any news'),
+          PosterTemplate.dailyFlyer => tr('Menu board for the counter or tables'),
         };
     return SectionCard(
       title: tr('Make a poster'),
