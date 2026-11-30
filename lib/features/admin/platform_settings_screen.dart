@@ -59,7 +59,7 @@ class _PlatformSettingsScreenState extends State<PlatformSettingsScreen> {
     setState(() => _saving = true);
     try {
       await AdminService.instance.savePlatformSettings({
-        'platformName': _name.text.trim().isEmpty ? 'Cafe POS' : _name.text.trim(),
+        'platformName': _name.text.trim().isEmpty ? 'BrandLift POS' : _name.text.trim(),
         'supportEmail': _email.text.trim(),
         'supportPhone': _phone.text.trim(),
         'trialDays': trial,

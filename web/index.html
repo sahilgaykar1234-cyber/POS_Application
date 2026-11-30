@@ -5,101 +5,142 @@
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="Cafe POS - Point of Sale for Cafes &amp; Restaurants">
+  <meta name="description" content="BrandLift POS - Point of Sale for Cafes &amp; Restaurants">
 
   <!-- iOS meta tags & icons -->
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="Cafe POS">
+  <meta name="apple-mobile-web-app-title" content="BrandLift POS">
   <link rel="apple-touch-icon" href="favicon.png">
 
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
-  <title>Cafe POS</title>
+  <title>BrandLift POS</title>
   <link rel="manifest" href="manifest.json">
   <style>
     html, body { margin: 0; height: 100%; background: #F6F7F9; }
-    #cafepos-splash {
-      position: fixed; inset: 0; display: flex; flex-direction: column;
-      align-items: center; justify-content: center; gap: 14px; padding: 24px;
+
+    /* BrandLift splash — plays while the Flutter engine boots, mirroring the
+       Flutter SplashScreen timeline (2.4s), then hands off to the app. */
+    #brandlift-splash {
+      position: fixed; inset: 0; z-index: 9999;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center; padding: 24px;
+      background: #F6F7F9; color: #101828; text-align: center;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      color: #111827; text-align: center; box-sizing: border-box;
+      box-sizing: border-box; overflow: hidden;
     }
-    #cafepos-splash img { width: 64px; height: 64px; border-radius: 14px; }
-    #cafepos-splash .spin {
-      width: 26px; height: 26px; border-radius: 50%;
-      border: 3px solid #F3D9CC; border-top-color: #C2410C;
-      animation: cafepos-spin 0.9s linear infinite;
+    .bl-stage {
+      position: relative; width: clamp(76px, 22vmin, 104px); height: clamp(76px, 22vmin, 104px);
+      display: flex; align-items: center; justify-content: center; margin-bottom: 22px;
     }
-    #cafepos-splash .msg { font-size: 15px; color: #4B5563; max-width: 420px; line-height: 1.45; }
-    #cafepos-splash .err { display: none; font-size: 14px; color: #374151; max-width: 440px; line-height: 1.5; }
-    #cafepos-splash .err b { color: #B91C1C; }
-    #cafepos-splash .err ul { text-align: left; padding-left: 20px; margin: 10px 0; }
-    #cafepos-splash .err code { display: block; margin-top: 10px; font-size: 11px; color: #6B7280; word-break: break-word; }
-    #cafepos-splash button {
-      margin-top: 6px; padding: 12px 22px; border: 0; border-radius: 10px;
-      background: #C2410C; color: #fff; font-size: 15px; font-weight: 600;
+    .bl-halo {
+      position: absolute; width: 170%; height: 170%; border-radius: 50%;
+      background: radial-gradient(circle, rgba(194,65,12,.30) 0%, rgba(194,65,12,.08) 45%, rgba(194,65,12,0) 70%);
+      opacity: .85; transform: scale(.8);
+      animation: bl-halo 2.4s ease-out forwards;
     }
-    @keyframes cafepos-spin { to { transform: rotate(360deg); } }
+    .bl-tile {
+      position: relative; width: 100%; height: 100%;
+      background: #D65826; border-radius: 27%;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 8px 24px rgba(214,88,38,.28);
+      opacity: 0; transform: scale(.82); overflow: hidden;
+      animation: bl-tile 2.4s cubic-bezier(.22,1,.36,1) forwards,
+                 bl-glow 1.8s ease-in-out 2.4s infinite;
+    }
+    .bl-tile img { width: 80%; height: 80%; object-fit: contain; }
+    .bl-sweep {
+      position: absolute; inset: 0;
+      background: linear-gradient(105deg, rgba(255,255,255,0) 32%, rgba(255,255,255,.62) 50%, rgba(255,255,255,0) 68%);
+      transform: translateX(-140%); opacity: 0;
+      animation: bl-sweep 2.4s ease-in-out forwards;
+    }
+    .bl-title { font-size: 28px; line-height: 1.2; letter-spacing: -.4px; overflow: hidden; }
+    .bl-title-in {
+      display: inline-block; opacity: 0; transform: translateY(110%);
+      animation: bl-title 2.4s cubic-bezier(.22,1,.36,1) forwards;
+    }
+    .bl-name1 { font-weight: 800; }
+    .bl-name2 { font-weight: 400; }
+    .bl-tagline {
+      margin-top: 6px; font-size: 13px; font-weight: 500; color: #344054;
+      opacity: 0; animation: bl-tagline 2.4s ease-out forwards;
+    }
+    @keyframes bl-tile {
+      0% { opacity: 0; transform: scale(.82); }
+      24% { opacity: 1; }
+      32%, 100% { opacity: 1; transform: scale(1); }
+    }
+    @keyframes bl-glow {
+      0%, 100% { box-shadow: 0 8px 24px rgba(214,88,38,.28); }
+      50% { box-shadow: 0 10px 36px rgba(214,88,38,.5); }
+    }
+    @keyframes bl-halo {
+      0%, 8% { opacity: .85; transform: scale(.8); }
+      66%, 100% { opacity: 0; transform: scale(1.7); }
+    }
+    @keyframes bl-sweep {
+      0%, 18% { opacity: 0; transform: translateX(-140%); }
+      44% { opacity: 1; }
+      70%, 100% { opacity: 0; transform: translateX(140%); }
+    }
+    @keyframes bl-title {
+      0%, 42% { opacity: 0; transform: translateY(110%); }
+      78%, 100% { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes bl-tagline {
+      0%, 62% { opacity: 0; transform: translateY(6px); }
+      90%, 100% { opacity: 1; transform: translateY(0); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .bl-tile, .bl-halo, .bl-sweep, .bl-title-in, .bl-tagline { animation: none !important; }
+      .bl-tile { opacity: 1; transform: none; }
+      .bl-title-in { opacity: 1; transform: none; }
+      .bl-tagline { opacity: 1; transform: none; }
+      .bl-halo, .bl-sweep { display: none; }
+    }
   </style>
 </head>
 <body>
-  <!-- Shown until the app draws its first frame, so the page is never blank.
-       If the app can't start, it explains why instead of staying white. -->
-  <div id="cafepos-splash">
-    <img src="favicon.png" alt="">
-    <div class="spin"></div>
-    <div class="msg" id="cafepos-msg">Loading Cafe POS…</div>
-    <div class="err" id="cafepos-err">
-      <b>The app could not start on this device.</b>
-      <ul>
-        <li>Update the phone (iPhone: iOS 16.4 or newer).</li>
-        <li>Turn off <b>Lockdown Mode</b> for this site (Settings › Privacy &amp; Security).</li>
-        <li>Don't use Private browsing; turn off content blockers for this site.</li>
-        <li>Safari: Settings › Safari › Advanced › Website Data › remove this site, then reload.</li>
-      </ul>
-      <button onclick="location.reload()">Reload</button>
-      <code id="cafepos-detail"></code>
+  <!-- Shown until the app draws its first frame, so the page is never blank. -->
+  <div id="brandlift-splash">
+    <div class="bl-stage">
+      <div class="bl-halo"></div>
+      <div class="bl-tile">
+        <img src="brandlift_mark.png" alt="">
+        <div class="bl-sweep"></div>
+      </div>
     </div>
+    <div class="bl-title"><span class="bl-title-in"><span class="bl-name1">BrandLift</span><span class="bl-name2"> POS</span></span></div>
+    <div class="bl-tagline">Point of Sale for Cafes &amp; Restaurants</div>
   </div>
   <script>
     (function () {
-      var shown = false;
-      function fail(reason) {
-        if (shown) return; shown = true;
-        var splash = document.getElementById('cafepos-splash');
-        if (!splash) return;
-        splash.querySelector('.spin').style.display = 'none';
-        document.getElementById('cafepos-msg').style.display = 'none';
-        document.getElementById('cafepos-err').style.display = 'block';
-        document.getElementById('cafepos-detail').textContent =
-          (reason ? String(reason).slice(0, 300) + ' · ' : '') + navigator.userAgent;
+      var firstFrame = false, animDone = false;
+
+      function removeSplash() {
+        var s = document.getElementById('brandlift-splash');
+        if (!s) return;
+        s.style.transition = 'opacity .25s ease';
+        s.style.opacity = '0';
+        setTimeout(function () {
+          if (s && s.parentNode) s.parentNode.removeChild(s);
+        }, 280);
       }
-      window.cafePosStartupError = fail;
+
+      // Keep the animation visible for its full run, then hand off to the app
+      // as soon as Flutter has drawn its first frame.
+      function maybeRemove() {
+        if (firstFrame && animDone) removeSplash();
+      }
+
       window.addEventListener('flutter-first-frame', function () {
-        var s = document.getElementById('cafepos-splash');
-        if (s) s.remove();
-        window.cafePosStartupError = function () {};
+        firstFrame = true;
+        maybeRemove();
       });
-      window.addEventListener('error', function (e) {
-        if (document.getElementById('cafepos-splash')) fail(e.message || e.error);
-      });
-      window.addEventListener('unhandledrejection', function (e) {
-        if (document.getElementById('cafepos-splash')) fail(e.reason && (e.reason.message || e.reason));
-      });
-      // The engine needs WebAssembly (blocked by Lockdown Mode / very old iOS).
-      if (typeof WebAssembly !== 'object') fail('WebAssembly is not available in this browser');
-      // Still nothing after 25 s: show the help instead of an endless spinner.
-      setTimeout(function () {
-        if (document.getElementById('cafepos-splash')) {
-          var m = document.getElementById('cafepos-msg');
-          if (m) m.textContent = 'Still loading… a slow connection can take a little longer.';
-        }
-      }, 10000);
-      setTimeout(function () {
-        if (document.getElementById('cafepos-splash')) fail('Timed out while starting');
-      }, 25000);
+      setTimeout(function () { animDone = true; maybeRemove(); }, 2400);
     })();
   </script>
   <!-- Firebase JS SDK served from this site (normally FlutterFire loads it

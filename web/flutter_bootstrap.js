@@ -25,12 +25,8 @@
     try {
       _flutter.loader.load({
         config: { canvasKitBaseUrl: 'canvaskit/' },
-      }).catch(function (e) {
-        if (window.cafePosStartupError) window.cafePosStartupError(e);
-      });
-    } catch (e) {
-      if (window.cafePosStartupError) window.cafePosStartupError(e);
-    }
+      }).catch(function () {});
+    } catch (e) {}
   }
 
   // 3) Start once the self-hosted Firebase SDK is ready (see index.html);

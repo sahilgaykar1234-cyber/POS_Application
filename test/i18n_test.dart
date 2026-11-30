@@ -37,7 +37,7 @@ final _allowed = RegExp(
   r'^(Pizza La Forno|Margherita.*|Paneer.*|Chili Cheese Corn|Seven Cheese Wonder|Thums Up|Garlic Bread|Pizza|Beverages|Classic|'
   r'Neapolitan Pizza|Paneer ,Red Peprika & Chilly Thecha|Cheese burst-style|Rahul.*|Priya.*|Anita Desai|Vikram|Sonal|'
   r'Sharma Tea Stall.*|Tomato sauce.*|Sweet Corn.*|Less spicy.*|Extra napkins|Open|Stuffed|Standard|GST.*|UPI.*|PIN.*|'
-  r'CSV.*|WhatsApp.*|POS.*|A4.*|USB.*|Chrome.*|PNG.*|English|Hindi|Gujarati|Marathi|Walk-in|Cafe POS|My Cafe|INR|'
+  r'CSV.*|WhatsApp.*|POS.*|A4.*|USB.*|Chrome.*|PNG.*|English|Hindi|Gujarati|Marathi|Walk-in|BrandLift POS.*|My Cafe|INR|'
   r'.*inch.*|.*pcs.*|T\d+|V-\d+|J|#.*|ORD.*|TKW.*|Table \d+.*|e\.g\..*|\d.*)$',
 );
 

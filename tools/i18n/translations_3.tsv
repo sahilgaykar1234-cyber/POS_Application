@@ -4,7 +4,7 @@ english	hi	gu	mr
 1. Pay by UPI	1. UPI से भुगतान करें	1. UPI થી ચુકવણી કરો	1. UPI ने पेमेंट करा
 2. Send the UPI reference number	2. UPI रेफ़रेंस नंबर भेजें	2. UPI રેફરન્સ નંબર મોકલો	2. UPI रेफरन्स नंबर पाठवा
 Ask your manager to renew.	रिन्यू करने के लिए मैनेजर से कहें।	રિન્યૂ કરવા મેનેજરને કહો.	रिन्यू करण्यासाठी मॅनेजरला सांगा.
-Cafe POS in {0}	Cafe POS {0} में	Cafe POS {0} માં	Cafe POS {0} मध्ये
+BrandLift POS in {0}	BrandLift POS {0} में	BrandLift POS {0} માં	BrandLift POS {0} मध्ये
 Could not load the payment details. Please check your internet connection.	पेमेंट की जानकारी लोड नहीं हुई। कृपया इंटरनेट कनेक्शन जांचें।	પેમેન્ટની વિગતો લોડ ન થઈ. કૃપા કરી ઇન્ટરનેટ કનેક્શન તપાસો.	पेमेंटची माहिती लोड झाली नाही. कृपया इंटरनेट कनेक्शन तपासा.
 Could not send it ({0}). Please try again.	भेजा नहीं जा सका ({0})। कृपया फिर से कोशिश करें।	મોકલી શકાયું નહીં ({0}). કૃપા કરી ફરી પ્રયાસ કરો.	पाठवता आले नाही ({0}). कृपया पुन्हा प्रयत्न करा.
 Could not send it. Please try again.	भेजा नहीं जा सका। कृपया फिर से कोशिश करें।	મોકલી શકાયું નહીં. કૃપા કરી ફરી પ્રયાસ કરો.	पाठवता आले नाही. कृपया पुन्हा प्रयत्न करा.
@@ -12,7 +12,7 @@ Enter the 12-digit UPI reference number (UTR) from your UPI app.	अपने UP
 I've paid	मैंने भुगतान कर दिया	મેં ચુકવણી કરી દીધી	मी पेमेंट केले
 In your UPI app: open the payment → "UPI Ref No." / "UTR"	अपने UPI ऐप में: पेमेंट खोलें → "UPI Ref No." / "UTR"	તમારી UPI એપમાં: પેમેન્ટ ખોલો → "UPI Ref No." / "UTR"	तुमच्या UPI ॲपमध्ये: पेमेंट उघडा → "UPI Ref No." / "UTR"
 Monthly	मासिक	માસિક	मासिक
-New to Cafe POS?	Cafe POS पहली बार देख रहे हैं?	Cafe POS પહેલી વાર જોઈ રહ્યા છો?	Cafe POS पहिल्यांदा पाहत आहात?
+New to BrandLift POS?	BrandLift POS पहली बार देख रहे हैं?	BrandLift POS પહેલી વાર જોઈ રહ્યા છો?	BrandLift POS पहिल्यांदा पाहत आहात?
 No internet connection. It will be sent automatically when you are back online.	इंटरनेट कनेक्शन नहीं है। ऑनलाइन होते ही यह अपने आप भेज दिया जाएगा।	ઇન્ટરનેટ કનેક્શન નથી. ઓનલાઇન થતાં જ તે આપમેળે મોકલાઈ જશે.	इंटरनेट कनेक्शन नाही. ऑनलाइन होताच ते आपोआप पाठवले जाईल.
 Online payment is not set up yet. Please contact support to renew.	ऑनलाइन भुगतान अभी चालू नहीं है। रिन्यू करने के लिए सपोर्ट से संपर्क करें।	ઓનલાઇન ચુકવણી હજી ચાલુ નથી. રિન્યૂ કરવા સપોર્ટનો સંપર્ક કરો.	ऑनलाइन पेमेंट अजून सुरू नाही. रिन्यू करण्यासाठी सपोर्टशी संपर्क करा.
 Open UPI app	UPI ऐप खोलें	UPI એપ ખોલો	UPI ॲप उघडा

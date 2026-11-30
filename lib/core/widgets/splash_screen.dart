@@ -1,15 +1,15 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../auth/auth_gate.dart';
 import '../config/app_config.dart';
 import '../i18n/tr.dart';
 import '../theme/tokens.dart';
-import 'app_logo.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// SplashScreen — 2.4s glow-sweep startup splash for Cafe POS.
+// SplashScreen — 2.4s glow-sweep startup splash for BrandLift POS.
 //
 // Timeline (single AnimationController, no extra packages):
 //   0.00–0.32  logo tile scales in (0.82 → 1.0) and fades up
@@ -80,6 +80,12 @@ class _SplashScreenState extends State<SplashScreen>
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _navigating) return;
+      if (kIsWeb) {
+        // web/index.html plays this same splash animation while the engine
+        // boots, so jump to the end state instead of replaying it.
+        _controller.value = 1.0;
+        return;
+      }
       final reduceMotion =
           MediaQuery.maybeOf(context)?.disableAnimations ?? false;
       if (reduceMotion) {
@@ -249,10 +255,7 @@ class _SplashScreenState extends State<SplashScreen>
                                 opacity: _tileOpacity.value,
                                 child: Transform.scale(
                                   scale: _tileScale.value,
-                                  child: AppLogo.icon(
-                                    size: logoSize,
-                                    palette: palette,
-                                  ),
+                                  child: _BrandMark(size: logoSize),
                                 ),
                               ),
                             ),
@@ -293,15 +296,25 @@ class _SplashScreenState extends State<SplashScreen>
                           translation: Offset(0, 1.0 - _titleReveal.value),
                           child: Opacity(
                             opacity: _titleReveal.value.clamp(0.0, 1.0),
-                            child: Text(
-                              AppConfig.appName,
+                            child: Text.rich(
+                              const TextSpan(
+                                children: [
+                                  TextSpan(
+                                    text: 'BrandLift',
+                                    style: TextStyle(fontWeight: FontWeight.w800),
+                                  ),
+                                  TextSpan(
+                                    text: ' POS',
+                                    style: TextStyle(fontWeight: FontWeight.w400),
+                                  ),
+                                ],
+                              ),
                               textAlign: TextAlign.center,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontFamily: 'Inter',
                                 fontSize: 28,
-                                fontWeight: FontWeight.w800,
                                 letterSpacing: -0.4,
                                 height: 1.2,
                                 color: palette.ink,
@@ -336,6 +349,43 @@ class _SplashScreenState extends State<SplashScreen>
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// The BrandLift "B + arrow" mark on an ember tile, so it stays legible on
+/// both the light and dark splash backgrounds.
+class _BrandMark extends StatelessWidget {
+  const _BrandMark({required this.size});
+
+  final double size;
+
+  static const Color _ember = Color(0xFFD65826);
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      padding: EdgeInsets.all(size * 0.10),
+      decoration: BoxDecoration(
+        color: _ember,
+        borderRadius: BorderRadius.circular(size * 0.27),
+        boxShadow: [
+          BoxShadow(
+            color: _ember.withValues(alpha: 0.28),
+            blurRadius: size * 0.24,
+            offset: Offset(0, size * 0.07),
+          ),
+        ],
+      ),
+      child: Image.asset(
+        'assets/images/brandlift_mark.png',
+        fit: BoxFit.contain,
+        filterQuality: FilterQuality.high,
+        color: Colors.white,
+        colorBlendMode: BlendMode.srcIn,
       ),
     );
   }

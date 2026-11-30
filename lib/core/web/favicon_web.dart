@@ -5,7 +5,7 @@ import 'package:web/web.dart' as web;
 String? _applied = '';
 
 /// Sets the browser tab icon to the cafe's uploaded logo, or back to the
-/// default Cafe POS icon when [logoBase64] is null.
+/// default BrandLift POS icon when [logoBase64] is null.
 void applyFavicon(String? logoBase64) {
   if (logoBase64 == _applied) return;
   _applied = logoBase64;

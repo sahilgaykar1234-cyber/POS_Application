@@ -77,7 +77,7 @@ class StartupErrorApp extends StatelessWidget {
                 children: [
                   const Icon(Icons.cloud_off_rounded, size: 48, color: Color(0xFFC2410C)),
                   const SizedBox(height: 16),
-                  Text(tr('Could not start Cafe POS'), textAlign: TextAlign.center, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                  Text(tr('Could not start BrandLift POS'), textAlign: TextAlign.center, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
                   const SizedBox(height: 8),
                   Text(
                     tr('Please check the internet connection and try again. On iPhone, don\'t use Private browsing and turn off content blockers for this site.'),

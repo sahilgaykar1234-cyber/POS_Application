@@ -18,8 +18,8 @@ Future<Uint8List> buildReceiptPdf(ReceiptData r, {ReceiptPdfFonts? fonts}) async
   final f = fonts ?? await ReceiptPdfFonts.load();
   final doc = pw.Document(
     title: 'Bill ${r.billNo}',
-    author: r.shopName.isEmpty ? 'Cafe POS' : r.shopName,
-    creator: 'Cafe POS',
+    author: r.shopName.isEmpty ? 'BrandLift POS' : r.shopName,
+    creator: 'BrandLift POS',
     theme: pw.ThemeData.withFont(base: f.regular, bold: f.bold, fontFallback: f.fallback),
   );
 

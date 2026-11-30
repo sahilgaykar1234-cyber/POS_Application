@@ -1,4 +1,4 @@
-# Cafe POS
+# BrandLift POS
 
 Multi-tenant point-of-sale for cafes and restaurants (Flutter web + Firebase).
 

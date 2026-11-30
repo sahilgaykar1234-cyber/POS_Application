@@ -35,12 +35,12 @@ void main() {
 
     test('pay link has the amount, INR and a safe note', () {
       final link = upiPayLink(
-        payee: const UpiPayee(upiId: 'owner@okaxis', payeeName: 'Cafe POS Pvt'),
+        payee: const UpiPayee(upiId: 'owner@okaxis', payeeName: 'BrandLift POS Pvt'),
         amount: 899,
         note: upiNote('Flammy Wood & Co.', 'Standard', 'monthly'),
       );
-      expect(link, startsWith('upi://pay?pa=owner@okaxis&pn=Cafe%20POS%20Pvt&am=899.00&cu=INR&tn='));
-      expect(link, contains('CafePOS%20Flammy%20Wood%20Co%20Standard%20monthly'));
+      expect(link, startsWith('upi://pay?pa=owner@okaxis&pn=BrandLift%20POS%20Pvt&am=899.00&cu=INR&tn='));
+      expect(link, contains('BrandLiftPOS%20Flammy%20Wood%20Co%20Standard%20monthly'));
       expect(upiNote('A' * 80, 'Standard', 'monthly').length, lessThanOrEqualTo(50));
     });
 
@@ -192,7 +192,7 @@ void main() {
       FirestorePaths.overrideDb = db;
       AuthService.instance.currentUser =
           AppUser.resolve(uid: 'mA', email: 'cafea@pos.example.com', displayName: 'Cafe A', claims: const {'role': 'manager', 'cafeId': 'A'});
-      await db.doc('platform/payee').set({'upiId': 'owner@okaxis', 'payeeName': 'Cafe POS'});
+      await db.doc('platform/payee').set({'upiId': 'owner@okaxis', 'payeeName': 'BrandLift POS'});
       await db.doc('plans/std').set({'name': 'Standard', 'tier': 'standard', 'monthlyPrice': 899, 'yearlyPrice': 8999});
       await db.doc('plans/trial').set({'name': 'Free Trial', 'tier': 'trial', 'trialDays': 14});
     });

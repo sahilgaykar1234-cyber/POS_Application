@@ -38,6 +38,7 @@ flutter:
 
   assets:
     - assets/images/logo.png
+    - assets/images/brandlift_mark.png
 
   # Inter (SIL Open Font License, see assets/fonts/Inter-LICENSE.txt), bundled so
   # the POS looks the same offline.
