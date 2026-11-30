@@ -70,6 +70,15 @@ service cloud.firestore {
         && (!('totalPrice' in d) || (d.totalPrice is number && d.totalPrice >= 0 && d.totalPrice < 10000000))
         && (!('items' in d) || (d.items is list && d.items.size() <= 300));
     }
+    // Customers added by hand / imported (Customers screen).
+    function validCustomer() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['name', 'phone', 'note', 'marketingOptIn', 'source', 'createdAt', 'updatedAt'])
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 80
+        && d.get('phone', '') is string && d.get('phone', '').size() <= 15
+        && d.get('note', '') is string && d.get('note', '').size() <= 300
+        && d.get('marketingOptIn', false) is bool;
+    }
     function canManageCafe(cafeId) { return isSuper() || (isManagerOf(cafeId) && cafeOperational(cafeId)); }
 
     // ------------------------------------------------------------------ cafes
@@ -82,6 +91,13 @@ service cloud.firestore {
       match /settings/{docId} {
         allow read: if canReadCafe(cafeId);
         allow write: if canManageCafe(cafeId);
+      }
+
+      // Customers the manager added by hand or imported (old records).
+      match /customers/{id} {
+        allow read: if canReadCafe(cafeId);
+        allow create, update: if canManageCafe(cafeId) && validCustomer();
+        allow delete: if canManageCafe(cafeId);
       }
 
       match /categories/{id} {

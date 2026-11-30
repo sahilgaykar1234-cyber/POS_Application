@@ -71,6 +71,12 @@ class FirestorePaths {
   static CollectionReference<Map<String, dynamic>> orders([String? cafeId]) =>
       cafe(_cafeOrActive(cafeId)).collection('orders');
 
+  /// Customers the manager added by hand or imported (old records). Doc id =
+  /// the 10-digit mobile number when there is one, so a number is never
+  /// saved twice. Customers who only appear on bills are not stored here.
+  static CollectionReference<Map<String, dynamic>> customers([String? cafeId]) =>
+      cafe(_cafeOrActive(cafeId)).collection('customers');
+
   /// Cafe business/receipt settings (single document).
   static DocumentReference<Map<String, dynamic>> businessSettings([String? cafeId]) =>
       cafe(_cafeOrActive(cafeId)).collection('settings').doc(settingsDocId);
