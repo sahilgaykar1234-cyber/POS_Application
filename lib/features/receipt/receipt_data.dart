@@ -132,6 +132,7 @@ class ReceiptData {
           variant: s(it['size']) == 'Standard' ? '' : s(it['size']),
           qty: (it['qty'] is num ? (it['qty'] as num).toInt() : int.tryParse(s(it['qty'])) ?? 1),
           unitPrice: n(it['price']),
+          note: s(it['note']),
           extra: it['custom'] == true,
         ),
     ];
@@ -193,11 +194,14 @@ class ReceiptData {
 }
 
 class ReceiptLine {
-  const ReceiptLine({required this.name, required this.variant, required this.qty, required this.unitPrice, this.extra = false});
+  const ReceiptLine({required this.name, required this.variant, required this.qty, required this.unitPrice, this.note = '', this.extra = false});
   final String name;
   final String variant;
   final int qty;
   final double unitPrice;
+
+  /// Kitchen note for this item only ('' when none).
+  final String note;
   final bool extra;
   double get amount => unitPrice * qty;
 }

@@ -114,6 +114,7 @@ Future<Uint8List> buildReceiptPdf(ReceiptData r, {ReceiptPdfFonts? fonts}) async
                 children: [
                   row(l.variant.isEmpty ? l.name : '${l.name} (${l.variant})', money(l.amount), bold: true),
                   text('${l.qty} × ${money(l.unitPrice)}', size: 9, color: muted),
+                  if (l.note.isNotEmpty) text('Note: ${l.note}', size: 9, color: muted),
                 ],
               ),
             ),

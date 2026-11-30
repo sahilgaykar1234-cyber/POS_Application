@@ -52,20 +52,21 @@ class OrderService {
   }
   static final instance = OrderService._();
 
-  CollectionReference<Map<String, dynamic>> get _orders => FirestorePaths.orders();
+  CollectionReference<Map<String, dynamic>> get _orders =>
+      FirestorePaths.orders();
 
   /// Orders the daily screens need (Dashboard, Tables, Takeaway, Kitchen,
   /// alerts, nav badges): every unfinished order + everything created since
   /// the 1st of last month. One shared listener for the whole session, so
   /// switching screens is instant and old history is never re-downloaded.
   Stream<List<PosOrder>> watchLive() => _shared('live', () {
-        final now = DateTime.now();
-        final since = Timestamp.fromDate(DateTime(now.year, now.month - 1));
-        return mergeOrderSnapshots([
-          _orders.where('status', whereIn: kActiveStatuses).snapshots(),
-          _orders.where('createdAt', isGreaterThanOrEqualTo: since).snapshots(),
-        ]);
-      });
+    final now = DateTime.now();
+    final since = Timestamp.fromDate(DateTime(now.year, now.month - 1));
+    return mergeOrderSnapshots([
+      _orders.where('status', whereIn: kActiveStatuses).snapshots(),
+      _orders.where('createdAt', isGreaterThanOrEqualTo: since).snapshots(),
+    ]);
+  });
 
   /// Orders created in [from, to) (the Orders screen's date filter).
   Stream<List<PosOrder>> watchRange(DateTime from, DateTime to) => _orders
@@ -75,13 +76,18 @@ class OrderService {
       .map((s) => s.docs.map(PosOrder.fromDoc).toList());
 
   /// Every order ever (Reports, Customers only).
-  Stream<List<PosOrder>> watchHistory() =>
-      _shared('history', () => _orders.snapshots().map((s) => s.docs.map(PosOrder.fromDoc).toList()));
+  Stream<List<PosOrder>> watchHistory() => _shared(
+    'history',
+    () => _orders.snapshots().map((s) => s.docs.map(PosOrder.fromDoc).toList()),
+  );
 
   final Map<String, SharedLatest<List<PosOrder>>> _streams = {};
   String? _streamsCafe;
 
-  Stream<List<PosOrder>> _shared(String key, Stream<List<PosOrder>> Function() open) {
+  Stream<List<PosOrder>> _shared(
+    String key,
+    Stream<List<PosOrder>> Function() open,
+  ) {
     final cafe = FirestorePaths.activeCafeId;
     if (cafe != _streamsCafe) resetStreams();
     _streamsCafe = cafe;
@@ -97,8 +103,10 @@ class OrderService {
     _streamsCafe = null;
   }
 
-  Stream<PosOrder?> watchOne(String id) =>
-      _orders.doc(id).snapshots().map((d) => d.exists ? PosOrder.fromDoc(d) : null);
+  Stream<PosOrder?> watchOne(String id) => _orders
+      .doc(id)
+      .snapshots()
+      .map((d) => d.exists ? PosOrder.fromDoc(d) : null);
 
   /// Places a new order or updates [existing].
   ///
@@ -121,10 +129,16 @@ class OrderService {
   }) async {
     final c = CustomerInput.normalize(rawName, rawPhone);
     final displayName = formatCustomerDisplayName(c.name, tableNo.trim());
-    final bill = Bill.compute(items: cart, gstEnabled: gstEnabled, gstPercent: gstPercent);
+    final bill = Bill.compute(
+      items: cart,
+      gstEnabled: gstEnabled,
+      gstPercent: gstPercent,
+    );
 
     if (existing == null) {
-      final initialItems = cart.map((e) => {...e, 'isDone': false}).toList();
+      final initialItems = cart
+          .map((e) => {...e, 'isDone': false, 'isNew': false})
+          .toList();
       final isTakeaway = orderType.toLowerCase().contains('takeaway');
       final data = <String, dynamic>{
         'deviceId': 'counter_manager_${DateTime.now().millisecondsSinceEpoch}',
@@ -145,7 +159,9 @@ class OrderService {
         'createdByRole': ?createdByRole,
         'createdAt': FieldValue.serverTimestamp(),
         if (isTakeaway && pickupInMinutes != null)
-          'pickupAt': Timestamp.fromDate(DateTime.now().add(Duration(minutes: pickupInMinutes))),
+          'pickupAt': Timestamp.fromDate(
+            DateTime.now().add(Duration(minutes: pickupInMinutes)),
+          ),
       };
 
       final wantToken = isTakeaway && assignToken;
@@ -159,9 +175,14 @@ class OrderService {
         // One transaction: next bill number in the cafe's series and the next
         // daily takeaway token (so two devices never share a number). Both
         // counters are read together: one read round trip, then the commit.
-        final r = await _txWithBillSeed<({int? token, String? billNo})>((tx, seed) async {
+        final r = await _txWithBillSeed<({int? token, String? billNo})>((
+          tx,
+          seed,
+        ) async {
           final billRef = FirestorePaths.cafeCounter(billCounterName(now));
-          final tokenRef = FirestorePaths.cafeCounter('takeaway_${takeawayDayKey(BusinessDay.dateOf(now))}');
+          final tokenRef = FirestorePaths.cafeCounter(
+            'takeaway_${takeawayDayKey(BusinessDay.dateOf(now))}',
+          );
           // All reads must come before writes in a transaction.
           final reads = await Future.wait([
             if (assignBillNumber) tx.get(billRef),
@@ -178,7 +199,10 @@ class OrderService {
           int? token;
           if (wantToken) {
             token = (reads.last.data()?['next'] as num?)?.toInt() ?? 1;
-            tx.set(tokenRef, {'next': token + 1, 'updatedAt': FieldValue.serverTimestamp()}, SetOptions(merge: true));
+            tx.set(tokenRef, {
+              'next': token + 1,
+              'updatedAt': FieldValue.serverTimestamp(),
+            }, SetOptions(merge: true));
             extra['tokenNo'] = token;
           }
           tx.set(ref, {...data, ...extra});
@@ -189,21 +213,35 @@ class OrderService {
         debugPrint('Bill number / token not assigned: $e');
         // Offline / transaction failed: never lose the order. It is saved
         // without numbers; the bill number is given when it is settled.
-        unawaited(ref.set(data).catchError((Object e) => debugPrint('Order not saved: $e')));
+        unawaited(
+          ref
+              .set(data)
+              .catchError((Object e) => debugPrint('Order not saved: $e')),
+        );
         return (id: ref.id, token: null, billNo: null);
       }
     }
 
-    final hasAnyNew = cart.any((e) => (e['isDone'] ?? false) == false);
+    final items = _markNewItems(cart, existing.items);
+    final hasAnyNew = items.any(
+      (e) => e['isNew'] == true && e['custom'] != true,
+    );
     if (existing.isPaid || existing.isCompleted) {
       // A paid or closed bill changed: keep a record (before → after).
-      unawaited(AuditService.instance.log('bill.edit', details: {
-        'billNo': existing.billNo,
-        'orderId': existing.id,
-        'totalBefore': existing.totalPrice,
-        'totalAfter': existing.isCompleted ? _recalc(existing, cart)['totalPrice'] : bill.total,
-        'paid': existing.isPaid,
-      }));
+      unawaited(
+        AuditService.instance.log(
+          'bill.edit',
+          details: {
+            'billNo': existing.billNo,
+            'orderId': existing.id,
+            'totalBefore': existing.totalPrice,
+            'totalAfter': existing.isCompleted
+                ? _recalc(existing, items)['totalPrice']
+                : bill.total,
+            'paid': existing.isPaid,
+          },
+        ),
+      );
     }
     if (existing.isCompleted) {
       // Correcting a closed bill: keep it closed and paid as it was, keep its
@@ -214,10 +252,16 @@ class OrderService {
         'customerPhone': c.phone,
         'orderType': orderType,
         'specialRequest': note.trim(),
-        ..._recalc(existing, [for (final e in cart) {...e, 'isDone': true}]),
+        ..._recalc(existing, [
+          for (final e in items) {...e, 'isDone': true, 'isNew': false},
+        ]),
         'editedAt': FieldValue.serverTimestamp(),
       });
-      return (id: existing.id, token: existing.tokenNo, billNo: existing.data['billNo'] as String?);
+      return (
+        id: existing.id,
+        token: existing.tokenNo,
+        billNo: existing.data['billNo'] as String?,
+      );
     }
     await _orders.doc(existing.id).update({
       'customerName': displayName,
@@ -225,7 +269,7 @@ class OrderService {
       'customerPhone': c.phone,
       'orderType': orderType,
       'specialRequest': note.trim(),
-      'items': cart,
+      'items': items,
       'totalPrice': bill.total,
       'subtotal': bill.subtotal,
       'hasGst': gstEnabled,
@@ -239,7 +283,50 @@ class OrderService {
       'discountValue': FieldValue.delete(),
       'discountGiven': FieldValue.delete(),
     });
-    return (id: existing.id, token: existing.tokenNo, billNo: existing.data['billNo'] as String?);
+    return (
+      id: existing.id,
+      token: existing.tokenNo,
+      billNo: existing.data['billNo'] as String?,
+    );
+  }
+
+  /// Marks the lines that are new since [previous] (added qty or a new line)
+  /// so the kitchen and the manager can see exactly what came in with an edit.
+  /// A line still waiting to be acknowledged by the kitchen stays marked.
+  List<Map<String, dynamic>> _markNewItems(
+    List<Map<String, dynamic>> cart,
+    List<Map<String, dynamic>> previous,
+  ) {
+    String key(Map<String, dynamic> e) =>
+        '${e['name']}\u0000${e['size'] ?? 'Standard'}\u0000${e['custom'] == true}';
+    int qty(Map<String, dynamic> e) => ((e['qty'] ?? 1) as num).toInt();
+
+    final before = <String, int>{};
+    final pendingNew = <String>{};
+    for (final e in previous) {
+      final k = key(e);
+      before.update(k, (v) => v + qty(e), ifAbsent: () => qty(e));
+      if (e['isNew'] == true) pendingNew.add(k);
+    }
+    final after = <String, int>{};
+    for (final e in cart) {
+      after.update(key(e), (v) => v + qty(e), ifAbsent: () => qty(e));
+    }
+    final added = <String>{
+      for (final k in after.keys)
+        if ((after[k] ?? 0) > (before[k] ?? 0)) k,
+    };
+    return [
+      for (final e in cart)
+        {
+          ...e,
+          'isDone': e['isDone'] ?? false,
+          'isNew':
+              added.contains(key(e)) ||
+              (pendingNew.contains(key(e)) &&
+                  (after[key(e)] ?? 0) == (before[key(e)] ?? 0)),
+        },
+    ];
   }
 
   /// Gives an order its sequential bill number if it doesn't have one yet
@@ -259,44 +346,69 @@ class OrderService {
   }
 
   Map<String, dynamic> _billFields(DateTime now, int seq) => {
-        'billSeq': seq,
-        'billNo': formatBillNumber(now, seq),
-        'billFy': financialYear(now),
-        'billKey': billKey(now, seq),
-      };
+    'billSeq': seq,
+    'billNo': formatBillNumber(now, seq),
+    'billFy': financialYear(now),
+    'billKey': billKey(now, seq),
+  };
 
   /// Runs [body] in a transaction. [body] returns null when this year's bill
   /// series has no counter yet; then the series is started right after the
   /// latest existing bill and [body] runs again. (Only happens once a year,
   /// so normal orders never pay for the search.)
-  Future<T> _txWithBillSeed<T extends Object>(Future<T?> Function(Transaction tx, int? seed) body) async {
-    final first = await FirestorePaths.db.runTransaction<T?>((tx) => body(tx, null));
+  Future<T> _txWithBillSeed<T extends Object>(
+    Future<T?> Function(Transaction tx, int? seed) body,
+  ) async {
+    final first = await FirestorePaths.db.runTransaction<T?>(
+      (tx) => body(tx, null),
+    );
     if (first != null) return first;
     final seed = await _lastSeqInOrders(DateTime.now()) + 1;
-    final second = await FirestorePaths.db.runTransaction<T?>((tx) => body(tx, seed));
-    if (second == null) throw StateError(tr('Bill series could not be started'));
+    final second = await FirestorePaths.db.runTransaction<T?>(
+      (tx) => body(tx, seed),
+    );
+    if (second == null)
+      throw StateError(tr('Bill series could not be started'));
     return second;
   }
 
   /// Takes the next number from the counter [counter] read in [tx], or null
   /// when the counter doesn't exist and no [seed] is given (nothing written).
-  int? _takeBillSeq(Transaction tx, DocumentReference<Map<String, dynamic>> billRef,
-      DocumentSnapshot<Map<String, dynamic>> counter, int? seed) {
+  int? _takeBillSeq(
+    Transaction tx,
+    DocumentReference<Map<String, dynamic>> billRef,
+    DocumentSnapshot<Map<String, dynamic>> counter,
+    int? seed,
+  ) {
     final seq = (counter.data()?['next'] as num?)?.toInt() ?? seed;
     if (seq == null) return null;
-    tx.set(billRef, {'next': seq + 1, 'updatedAt': FieldValue.serverTimestamp()}, SetOptions(merge: true));
+    tx.set(billRef, {
+      'next': seq + 1,
+      'updatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
     return seq;
   }
 
   /// Highest bill number this financial year among bills that still exist.
   Future<int> _lastSeqInOrders(DateTime now) async {
     var last = 0;
-    final byKey = await _orders.orderBy('billKey', descending: true).limit(1).get();
+    final byKey = await _orders
+        .orderBy('billKey', descending: true)
+        .limit(1)
+        .get();
     if (byKey.docs.isNotEmpty) {
-      last = seqInYear((byKey.docs.first.data()['billKey'] as num?)?.toInt(), now) ?? 0;
+      last =
+          seqInYear(
+            (byKey.docs.first.data()['billKey'] as num?)?.toInt(),
+            now,
+          ) ??
+          0;
     }
     // Bills numbered before billKey existed only have billSeq/billFy.
-    final bySeq = await _orders.orderBy('billSeq', descending: true).limit(1).get();
+    final bySeq = await _orders
+        .orderBy('billSeq', descending: true)
+        .limit(1)
+        .get();
     if (bySeq.docs.isNotEmpty) {
       final d = bySeq.docs.first.data();
       final seq = (d['billSeq'] as num?)?.toInt() ?? 0;
@@ -305,8 +417,43 @@ class OrderService {
     return last;
   }
 
-  Future<void> setStatus(String id, String status) =>
-      _orders.doc(id).update({'status': status, 'kitchenStatus': status});
+  Future<void> setStatus(String id, String status) async {
+    final ref = _orders.doc(id);
+    // Moving the order forward means the kitchen has seen the new items:
+    // clear the "new" marks so the next additions stand out again.
+    final acknowledge =
+        status == 'preparing' || status == 'ready' || status == 'completed';
+    if (!acknowledge) {
+      await ref.update({'status': status, 'kitchenStatus': status});
+      return;
+    }
+    try {
+      await FirestorePaths.db.runTransaction((tx) async {
+        final snap = await tx.get(ref);
+        if (!snap.exists) return;
+        final data = snap.data()!;
+        final items = ((data['items'] as List?) ?? const [])
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
+        final update = <String, dynamic>{
+          'status': status,
+          'kitchenStatus': status,
+        };
+        if (data['hasNewItemsAdded'] == true ||
+            items.any((e) => e['isNew'] == true)) {
+          update['items'] = [
+            for (final e in items) {...e, 'isNew': false},
+          ];
+          update['hasNewItemsAdded'] = false;
+        }
+        tx.update(ref, update);
+      });
+    } catch (e) {
+      debugPrint('New-item marks not cleared for $id: $e');
+      await ref.update({'status': status, 'kitchenStatus': status});
+    }
+  }
 
   /// Records payment (and optionally completes the order / frees the table).
   /// Applies the discount and recomputes the total with [Bill.compute].
@@ -322,7 +469,9 @@ class OrderService {
   }) {
     return _patchOrder(order, assignBillNumber: assignBillNumber, (cur) {
       final bill = Bill.compute(
-        items: ((cur['items'] as List?) ?? const []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)),
+        items: ((cur['items'] as List?) ?? const []).whereType<Map>().map(
+          (e) => Map<String, dynamic>.from(e),
+        ),
         gstEnabled: cur['hasGst'] == true,
         gstPercent: ((cur['gstPercentage'] ?? 5) as num).toDouble(),
         discountType: discountType,
@@ -335,16 +484,24 @@ class OrderService {
           'totalPrice': bill.total,
           'paymentStatus': method.status,
           'paymentMethod': method.name,
-          if (discountType != DiscountType.none) 'discountType': discountType.name,
+          if (discountType != DiscountType.none)
+            'discountType': discountType.name,
           if (discountType != DiscountType.none) 'discountValue': discountValue,
           if (bill.discount > 0) 'discountGiven': bill.discount,
           if (cash) 'cashReceived': cashReceived,
-          if (cash) 'changeReturned': (cashReceived - bill.total).clamp(0, double.infinity),
+          if (cash)
+            'changeReturned': (cashReceived - bill.total).clamp(
+              0,
+              double.infinity,
+            ),
           if (complete) 'status': 'completed',
           if (complete) 'kitchenStatus': 'completed',
         },
         remove: {
-          if (discountType == DiscountType.none) ...['discountType', 'discountValue'],
+          if (discountType == DiscountType.none) ...[
+            'discountType',
+            'discountValue',
+          ],
           if (bill.discount <= 0) 'discountGiven',
           if (!cash) ...['cashReceived', 'changeReturned'],
         },
@@ -354,11 +511,17 @@ class OrderService {
   }
 
   /// Frees the table without changing payment (original "Done" action).
-  Future<Map<String, dynamic>> complete(PosOrder order, {bool assignBillNumber = true}) => _patchOrder(
-        order,
-        assignBillNumber: assignBillNumber,
-        (_) => OrderPatch({'status': 'completed', 'kitchenStatus': 'completed'}, serverTime: {'completedAt'}),
-      );
+  Future<Map<String, dynamic>> complete(
+    PosOrder order, {
+    bool assignBillNumber = true,
+  }) => _patchOrder(
+    order,
+    assignBillNumber: assignBillNumber,
+    (_) => OrderPatch(
+      {'status': 'completed', 'kitchenStatus': 'completed'},
+      serverTime: {'completedAt'},
+    ),
+  );
 
   /// Applies [build]'s changes to [order]. Usually one plain update (the bill
   /// number was given when the order was placed); only an order without a
@@ -408,7 +571,8 @@ class OrderService {
   /// reason + who did it are recorded – so the series never has hidden gaps.
   Future<void> voidOrder(PosOrder order, {required String reason}) async {
     final why = reason.trim();
-    if (why.isEmpty) throw ArgumentError(tr('A reason is required to cancel a bill'));
+    if (why.isEmpty)
+      throw ArgumentError(tr('A reason is required to cancel a bill'));
     final who = AuthService.instance.currentUser;
     await _orders.doc(order.id).update({
       'status': 'cancelled',
@@ -418,21 +582,33 @@ class OrderService {
       'voidedBy': who?.displayName ?? '',
       'statusBeforeVoid': order.status,
     });
-    await AuditService.instance.log('bill.void', details: {
-      'billNo': order.billNo,
-      'orderId': order.id,
-      'total': order.totalPrice,
-      'wasPaid': order.isPaid,
-      'reason': why,
-    });
+    await AuditService.instance.log(
+      'bill.void',
+      details: {
+        'billNo': order.billNo,
+        'orderId': order.id,
+        'total': order.totalPrice,
+        'wasPaid': order.isPaid,
+        'reason': why,
+      },
+    );
   }
 
   /// Adds an off-menu item (with the manager's price) to an existing order.
   Future<void> addCustomItem(PosOrder order, Map<String, dynamic> line) async {
-    final items = [for (final e in order.items) {...e}];
-    final i = items.indexWhere((l) => l['custom'] == true && l['name'] == line['name'] && l['price'] == line['price']);
+    final items = [
+      for (final e in order.items) {...e},
+    ];
+    final i = items.indexWhere(
+      (l) =>
+          l['custom'] == true &&
+          l['name'] == line['name'] &&
+          l['price'] == line['price'],
+    );
     if (i != -1) {
-      items[i]['qty'] = ((items[i]['qty'] ?? 1) as num).toInt() + ((line['qty'] ?? 1) as num).toInt();
+      items[i]['qty'] =
+          ((items[i]['qty'] ?? 1) as num).toInt() +
+          ((line['qty'] ?? 1) as num).toInt();
     } else {
       items.add({...line});
     }
@@ -440,7 +616,10 @@ class OrderService {
   }
 
   /// New items + totals for [order], keeping its GST setting and discount.
-  Map<String, dynamic> _recalc(PosOrder order, List<Map<String, dynamic>> items) {
+  Map<String, dynamic> _recalc(
+    PosOrder order,
+    List<Map<String, dynamic>> items,
+  ) {
     final type = Bill.parseType(order.data['discountType']);
     final value = ((order.data['discountValue'] ?? 0) as num).toDouble();
     final bill = Bill.compute(
@@ -482,15 +661,25 @@ class OrderService {
           .replaceAll(r'$1', '')
           .replaceAll(RegExp(r'\(Table\s*\d+\)', caseSensitive: false), '')
           .trim();
-      if (c.isNotEmpty && !RegExp(r'^\d+$').hasMatch(c) && c.toLowerCase() != 'guest' && !c.toLowerCase().startsWith('table')) {
+      if (c.isNotEmpty &&
+          !RegExp(r'^\d+$').hasMatch(c) &&
+          c.toLowerCase() != 'guest' &&
+          !c.toLowerCase().startsWith('table')) {
         validName = c;
         break;
       }
     }
     if (validName.isEmpty) return null;
     final last = docs.first.data();
-    final items = ((last['items'] as List?) ?? const []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
-    return KnownCustomer(validName, items, (last['createdAt'] as Timestamp?)?.toDate());
+    final items = ((last['items'] as List?) ?? const [])
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+    return KnownCustomer(
+      validName,
+      items,
+      (last['createdAt'] as Timestamp?)?.toDate(),
+    );
   }
 }
 
@@ -502,7 +691,9 @@ String takeawayDayKey(DateTime d) =>
 /// (e.g. an item removed or an extra off-menu item added) it stays as it was.
 String statusAfterEdit(String current, {required bool hasNewItems}) {
   if (hasNewItems) return 'pending';
-  return const ['pending', 'preparing', 'ready'].contains(current) ? current : 'pending';
+  return const ['pending', 'preparing', 'ready'].contains(current)
+      ? current
+      : 'pending';
 }
 
 /// Statuses of orders that are still running (table busy / in the kitchen).
@@ -523,10 +714,10 @@ class OrderPatch {
   final Set<String> serverTime;
 
   Map<String, dynamic> toWrite() => {
-        ...set,
-        for (final k in remove) k: FieldValue.delete(),
-        for (final k in serverTime) k: FieldValue.serverTimestamp(),
-      };
+    ...set,
+    for (final k in remove) k: FieldValue.delete(),
+    for (final k in serverTime) k: FieldValue.serverTimestamp(),
+  };
 
   Map<String, dynamic> applyTo(Map<String, dynamic> current) {
     final now = Timestamp.now();
@@ -541,7 +732,9 @@ class OrderPatch {
 
 /// Merges several order snapshot streams (e.g. "running" + "recent") into
 /// one list without duplicates. Emits once every source has delivered.
-Stream<List<PosOrder>> mergeOrderSnapshots(List<Stream<QuerySnapshot<Map<String, dynamic>>>> sources) {
+Stream<List<PosOrder>> mergeOrderSnapshots(
+  List<Stream<QuerySnapshot<Map<String, dynamic>>>> sources,
+) {
   late final StreamController<List<PosOrder>> out;
   final latest = List<Map<String, PosOrder>?>.filled(sources.length, null);
   final subs = <StreamSubscription>[];
@@ -557,10 +750,12 @@ Stream<List<PosOrder>> mergeOrderSnapshots(List<Stream<QuerySnapshot<Map<String,
   out = StreamController<List<PosOrder>>(
     onListen: () {
       for (var i = 0; i < sources.length; i++) {
-        subs.add(sources[i].listen((snap) {
-          latest[i] = {for (final d in snap.docs) d.id: PosOrder.fromDoc(d)};
-          emit();
-        }, onError: out.addError));
+        subs.add(
+          sources[i].listen((snap) {
+            latest[i] = {for (final d in snap.docs) d.id: PosOrder.fromDoc(d)};
+            emit();
+          }, onError: out.addError),
+        );
       }
     },
     onCancel: () async {
@@ -583,29 +778,29 @@ class SharedLatest<T> {
   final Set<MultiStreamController<T>> _listeners = {};
 
   Stream<T> get stream => Stream<T>.multi((c) {
-        _listeners.add(c);
-        if (_last != null) {
-          c.add(_last as T);
-        } else if (_error != null) {
-          c.addError(_error!);
+    _listeners.add(c);
+    if (_last != null) {
+      c.add(_last as T);
+    } else if (_error != null) {
+      c.addError(_error!);
+    }
+    c.onCancel = () => _listeners.remove(c);
+    _sub ??= _open().listen(
+      (v) {
+        _last = v;
+        _error = null;
+        for (final l in [..._listeners]) {
+          l.add(v);
         }
-        c.onCancel = () => _listeners.remove(c);
-        _sub ??= _open().listen(
-          (v) {
-            _last = v;
-            _error = null;
-            for (final l in [..._listeners]) {
-              l.add(v);
-            }
-          },
-          onError: (Object e) {
-            _error = e;
-            for (final l in [..._listeners]) {
-              l.addError(e);
-            }
-          },
-        );
-      });
+      },
+      onError: (Object e) {
+        _error = e;
+        for (final l in [..._listeners]) {
+          l.addError(e);
+        }
+      },
+    );
+  });
 
   void close() {
     _sub?.cancel();

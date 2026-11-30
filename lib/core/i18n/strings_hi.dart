@@ -181,6 +181,7 @@ const Map<String, String> kHi = {
   'Customer data': 'ग्राहक डेटा',
   'Customer data removed from {0} old bills': '{0} पुराने बिलों से ग्राहक डेटा हटाया',
   'Customer mobile number': 'ग्राहक का मोबाइल नंबर',
+  'Customer name': 'ग्राहक का नाम',
   'Customer name *': 'ग्राहक का नाम *',
   'Customer names and numbers on bills older than {0} months will be cleared. Bills, amounts and reports stay. This cannot be undone.': '{0} महीने से पुराने बिलों से ग्राहकों के नाम और नंबर हट जाएँगे। बिल, रकम और रिपोर्ट रहेंगी। यह वापस नहीं होगा।',
   'Customer report': 'ग्राहक रिपोर्ट',

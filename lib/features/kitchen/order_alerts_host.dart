@@ -15,7 +15,13 @@ import 'package:pos_app/core/i18n/tr.dart';
 /// adds items, a pop-up card slides in with a chime, and – if the browser
 /// tab is in the background and alerts are allowed – a system notification.
 class OrderAlertsHost extends StatefulWidget {
-  const OrderAlertsHost({super.key, required this.child, this.ordersStream, this.chime, this.autoDismiss = const Duration(minutes: 2)});
+  const OrderAlertsHost({
+    super.key,
+    required this.child,
+    this.ordersStream,
+    this.chime,
+    this.autoDismiss = const Duration(minutes: 2),
+  });
   final Widget child;
   final Stream<List<PosOrder>>? ordersStream;
 
@@ -38,7 +44,10 @@ class _OrderAlertsHostState extends State<OrderAlertsHost> {
   @override
   void initState() {
     super.initState();
-    _sub = (widget.ordersStream ?? OrderService.instance.watchLive()).listen(_onOrders, onError: (_) {});
+    _sub = (widget.ordersStream ?? OrderService.instance.watchLive()).listen(
+      _onOrders,
+      onError: (_) {},
+    );
   }
 
   @override
@@ -55,8 +64,13 @@ class _OrderAlertsHostState extends State<OrderAlertsHost> {
   void _onOrders(List<PosOrder> orders) {
     final fresh = _detector.update(orders);
     // Orders that left "New" (cooking started elsewhere / deleted) need no pop-up.
-    final pendingIds = {for (final o in orders) if (o.isActive && o.status == 'pending') o.id};
-    final gone = _alerts.where((a) => !pendingIds.contains(a.order.id)).toList();
+    final pendingIds = {
+      for (final o in orders)
+        if (o.isActive && o.status == 'pending') o.id,
+    };
+    final gone = _alerts
+        .where((a) => !pendingIds.contains(a.order.id))
+        .toList();
     if (fresh.isEmpty && gone.isEmpty) return;
     if (!mounted) return;
     setState(() {
@@ -95,7 +109,11 @@ class _OrderAlertsHostState extends State<OrderAlertsHost> {
     try {
       await OrderService.instance.setStatus(a.order.id, 'preparing');
     } catch (_) {
-      if (mounted) showError(context, tr('Could not update. Please check your connection.'));
+      if (mounted)
+        showError(
+          context,
+          tr('Could not update. Please check your connection.'),
+        );
     }
   }
 
@@ -145,7 +163,11 @@ class _OrderAlertsHostState extends State<OrderAlertsHost> {
 }
 
 class _AlertCard extends StatelessWidget {
-  const _AlertCard({required this.alert, required this.onDismiss, required this.onStart});
+  const _AlertCard({
+    required this.alert,
+    required this.onDismiss,
+    required this.onStart,
+  });
   final OrderAlert alert;
   final VoidCallback onDismiss;
   final VoidCallback onStart;
@@ -164,17 +186,28 @@ class _AlertCard extends StatelessWidget {
       curve: Curves.easeOutCubic,
       builder: (context, t, child) => Opacity(
         opacity: t,
-        child: Transform.translate(offset: Offset(0, -16 * (1 - t)), child: child),
+        child: Transform.translate(
+          offset: Offset(0, -16 * (1 - t)),
+          child: child,
+        ),
       ),
       child: Material(
         key: Key('order-alert-${alert.order.id}'),
         color: p.surface,
         elevation: 10,
         shadowColor: Colors.black.withValues(alpha: 0.25),
-        shape: RoundedRectangleBorder(borderRadius: Radii.cardR, side: BorderSide(color: accent, width: 1.5)),
+        shape: RoundedRectangleBorder(
+          borderRadius: Radii.cardR,
+          side: BorderSide(color: accent, width: 1.5),
+        ),
         clipBehavior: Clip.antiAlias,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(Space.md, Space.md, Space.xs, Space.md),
+          padding: const EdgeInsets.fromLTRB(
+            Space.md,
+            Space.md,
+            Space.xs,
+            Space.md,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -184,20 +217,48 @@ class _AlertCard extends StatelessWidget {
                   Container(
                     width: 40,
                     height: 40,
-                    decoration: BoxDecoration(color: accent.withValues(alpha: 0.12), shape: BoxShape.circle),
-                    child: Icon(isNew ? Icons.notifications_active_rounded : Icons.playlist_add_rounded, color: accent),
+                    decoration: BoxDecoration(
+                      color: accent.withValues(alpha: 0.12),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      isNew
+                          ? Icons.notifications_active_rounded
+                          : Icons.playlist_add_rounded,
+                      color: accent,
+                    ),
                   ),
                   const SizedBox(width: Space.md),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(alert.title.toUpperCase(),
-                            style: TextStyle(color: accent, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.6)),
-                        Text(alert.where, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-                        if (alert.order.takeawayName.isNotEmpty || alert.order.tableNo.isNotEmpty)
-                          Text(alert.order.displayName,
-                              maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.inkSubtle, fontSize: 12)),
+                        Text(
+                          alert.title.toUpperCase(),
+                          style: TextStyle(
+                            color: accent,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.6,
+                          ),
+                        ),
+                        Text(
+                          alert.where,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        if (alert.order.takeawayName.isNotEmpty ||
+                            alert.order.tableNo.isNotEmpty)
+                          Text(
+                            alert.order.displayName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: p.inkSubtle, fontSize: 12),
+                          ),
                       ],
                     ),
                   ),
@@ -205,7 +266,11 @@ class _AlertCard extends StatelessWidget {
                     tooltip: tr('Dismiss'),
                     visualDensity: VisualDensity.compact,
                     onPressed: onDismiss,
-                    icon: Icon(Icons.close_rounded, color: p.inkSubtle, size: 20),
+                    icon: Icon(
+                      Icons.close_rounded,
+                      color: p.inkSubtle,
+                      size: 20,
+                    ),
                   ),
                 ],
               ),
@@ -218,32 +283,70 @@ class _AlertCard extends StatelessWidget {
                     for (final it in items.take(4))
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 1),
-                        child: Text(
-                          '${it['qty'] ?? 1}× ${it['name']}${(it['size'] ?? 'Standard') != 'Standard' ? ' · ${it['size']}' : ''}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${it['qty'] ?? 1}× ${it['name']}${(it['size'] ?? 'Standard') != 'Standard' ? ' · ${it['size']}' : ''}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            if ((it['note'] ?? '').toString().trim().isNotEmpty)
+                              Text(
+                                tr('Note: {0}', [it['note']]),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: p.warning,
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 12,
+                                ),
+                              ),
+                          ],
                         ),
                       ),
-                    if (items.length > 4) Text(tr('+{0} more items', [items.length - 4]), style: TextStyle(color: p.inkSubtle, fontSize: 12)),
+                    if (items.length > 4)
+                      Text(
+                        tr('+{0} more items', [items.length - 4]),
+                        style: TextStyle(color: p.inkSubtle, fontSize: 12),
+                      ),
                     if (note.isNotEmpty)
                       Padding(
                         padding: const EdgeInsets.only(top: 4),
-                        child: Text(tr('Note: {0}', [note]),
-                            maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.warning, fontWeight: FontWeight.w600, fontSize: 13)),
-                      ),
-                    const SizedBox(height: Space.md),
-                    Row(children: [
-                      Expanded(
-                        child: FilledButton.icon(
-                          onPressed: onStart,
-                          icon: const Icon(Icons.local_fire_department_outlined, size: 18),
-                          label: Text(tr('Start cooking')),
+                        child: Text(
+                          tr('Note: {0}', [note]),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: p.warning,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 13,
+                          ),
                         ),
                       ),
-                      const SizedBox(width: Space.sm),
-                      OutlinedButton(onPressed: onDismiss, child: Text(tr('OK'))),
-                    ]),
+                    const SizedBox(height: Space.md),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: FilledButton.icon(
+                            onPressed: onStart,
+                            icon: const Icon(
+                              Icons.local_fire_department_outlined,
+                              size: 18,
+                            ),
+                            label: Text(tr('Start cooking')),
+                          ),
+                        ),
+                        const SizedBox(width: Space.sm),
+                        OutlinedButton(
+                          onPressed: onDismiss,
+                          child: Text(tr('OK')),
+                        ),
+                      ],
+                    ),
                   ],
                 ),
               ),
@@ -275,12 +378,15 @@ class _SystemAlertsButtonState extends State<SystemAlertsButton> {
       tooltip: on
           ? tr('Order alerts are on')
           : _perm == 'denied'
-              ? tr('Notifications are blocked in the browser settings')
-              : tr('Turn on order alerts'),
+          ? tr('Notifications are blocked in the browser settings')
+          : tr('Turn on order alerts'),
       onPressed: () async {
         playOrderChime(); // also unlocks sound in the browser
         if (on) {
-          showSuccess(context, tr('Order alerts are on. You will hear a chime for new orders.'));
+          showSuccess(
+            context,
+            tr('Order alerts are on. You will hear a chime for new orders.'),
+          );
           return;
         }
         final r = await requestSystemAlerts();
@@ -289,10 +395,20 @@ class _SystemAlertsButtonState extends State<SystemAlertsButton> {
         if (r == 'granted') {
           showSuccess(this.context, tr('Order alerts turned on'));
         } else {
-          showError(this.context, tr('Notifications are blocked. Allow them from the lock icon in the address bar.'));
+          showError(
+            this.context,
+            tr(
+              'Notifications are blocked. Allow them from the lock icon in the address bar.',
+            ),
+          );
         }
       },
-      icon: Icon(on ? Icons.notifications_active_outlined : Icons.notifications_off_outlined, color: on ? null : context.palette.warning),
+      icon: Icon(
+        on
+            ? Icons.notifications_active_outlined
+            : Icons.notifications_off_outlined,
+        color: on ? null : context.palette.warning,
+      ),
     );
   }
 }
