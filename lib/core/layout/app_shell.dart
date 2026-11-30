@@ -14,6 +14,7 @@ class ShellDestination {
     IconData? selectedIcon,
     this.section,
     this.badge,
+    this.tag,
     this.onMobileBar = false,
   }) : selectedIcon = selectedIcon ?? icon;
 
@@ -24,6 +25,9 @@ class ShellDestination {
   /// Small heading shown above this item in the sidebar.
   final String? section;
   final int? badge;
+
+  /// Short label such as "NEW" shown instead of a count.
+  final String? tag;
 
   /// Shown in the phone bottom bar (max 4; the rest go under "More").
   final bool onMobileBar;
@@ -163,8 +167,8 @@ class AppShell extends StatelessWidget {
         destinations: [
           for (final i in barIdx)
             NavigationDestination(
-              icon: _badge(context, destinations[i].badge, Icon(destinations[i].icon)),
-              selectedIcon: _badge(context, destinations[i].badge, Icon(destinations[i].selectedIcon)),
+              icon: _badge(context, destinations[i].badge, Icon(destinations[i].icon), destinations[i].tag),
+              selectedIcon: _badge(context, destinations[i].badge, Icon(destinations[i].selectedIcon), destinations[i].tag),
               label: destinations[i].label,
               tooltip: destinations[i].label,
             ),
@@ -202,8 +206,8 @@ class AppShell extends StatelessWidget {
         destinations: [
           for (final i in barIdx)
             NavigationDestination(
-              icon: _badge(context, destinations[i].badge, Icon(destinations[i].icon)),
-              selectedIcon: _badge(context, destinations[i].badge, Icon(destinations[i].selectedIcon)),
+              icon: _badge(context, destinations[i].badge, Icon(destinations[i].icon), destinations[i].tag),
+              selectedIcon: _badge(context, destinations[i].badge, Icon(destinations[i].selectedIcon), destinations[i].tag),
               label: destinations[i].label,
             ),
           if (hasMore) NavigationDestination(icon: Icon(Icons.menu_rounded), label: tr('More')),
@@ -258,7 +262,10 @@ class AppShell extends StatelessWidget {
     );
   }
 
-  static Widget _badge(BuildContext context, int? n, Widget child) {
+  static Widget _badge(BuildContext context, int? n, Widget child, [String? tag]) {
+    if ((n == null || n <= 0) && tag != null) {
+      return Badge(label: Text(tag, style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w800)), backgroundColor: context.palette.primary, child: child);
+    }
     if (n == null || n <= 0) return child;
     return Badge(label: Text('$n'), backgroundColor: context.palette.danger, child: child);
   }
@@ -389,6 +396,12 @@ class _Sidebar extends StatelessWidget {
                         ),
                       ),
                     ),
+                    if ((d.badge ?? 0) <= 0 && d.tag != null)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+                        decoration: BoxDecoration(color: p.primaryTint, borderRadius: BorderRadius.circular(Radii.pill)),
+                        child: Text(d.tag!, style: TextStyle(color: p.primaryHover, fontWeight: FontWeight.w800, fontSize: 11)),
+                      ),
                     if ((d.badge ?? 0) > 0)
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
@@ -475,8 +488,8 @@ class _Rail extends StatelessWidget {
                 destinations: [
                   for (final d in shell.destinations)
                     NavigationRailDestination(
-                      icon: AppShell._badge(context, d.badge, Icon(d.icon)),
-                      selectedIcon: AppShell._badge(context, d.badge, Icon(d.selectedIcon)),
+                      icon: AppShell._badge(context, d.badge, Icon(d.icon), d.tag),
+                      selectedIcon: AppShell._badge(context, d.badge, Icon(d.selectedIcon), d.tag),
                       label: Text(d.label, textAlign: TextAlign.center),
                     ),
                 ],
