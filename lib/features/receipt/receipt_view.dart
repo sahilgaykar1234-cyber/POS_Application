@@ -88,10 +88,10 @@ class ReceiptView extends StatelessWidget {
             const _Rule(),
 
             // Bill details
-            row('Bill No', r.billNo, style: base.copyWith(fontWeight: FontWeight.w700)),
-            row('Date', receiptDate(r.billTime)),
-            row(r.isTakeaway && r.tableNo.isEmpty ? 'Order' : 'Table', r.whereLabel),
-            if (r.customerName.isNotEmpty) row('Customer', r.customerName),
+            row('Bill No :', r.billNo, style: base.copyWith(fontWeight: FontWeight.w700)),
+            row('Date :', receiptDate(r.billTime)),
+            row(r.isTakeaway && r.tableNo.isEmpty ? 'Order :' : 'Table :', r.whereLabel),
+            row('Name :', r.customerName),
             const _Rule(),
 
             // Items

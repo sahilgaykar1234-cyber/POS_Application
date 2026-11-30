@@ -68,11 +68,11 @@ hr { border: 0; border-top: 1px dashed #000; margin: 6px 0; }
   }
 
   // Bill details
-  b.write(row('Bill No', r.billNo));
-  if (r.orderRef.isNotEmpty && r.orderRef != r.billNo) b.write(row('Order', r.orderRef));
-  b.write(row('Date', receiptDate(r.billTime)));
-  b.write(row(r.isTakeaway && r.tableNo.isEmpty ? 'Type' : 'Table', r.whereLabel));
-  if (r.customerName.isNotEmpty) b.write(row('Customer', r.customerName));
+  b.write(row('Bill No :', r.billNo));
+  if (r.orderRef.isNotEmpty && r.orderRef != r.billNo) b.write(row('Order :', r.orderRef));
+  b.write(row('Date :', receiptDate(r.billTime)));
+  b.write(row(r.isTakeaway && r.tableNo.isEmpty ? 'Type :' : 'Table :', r.whereLabel));
+  b.write(row('Name :', r.customerName));
   b.write('<hr>');
 
   // Items
