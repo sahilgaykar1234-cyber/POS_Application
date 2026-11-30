@@ -44,6 +44,11 @@ class _SettleSheetState extends State<_SettleSheet> {
   final _cash = TextEditingController();
   bool _busy = false;
 
+  /// Grow: offer that brought this bill ('' = none) and WhatsApp consent.
+  late String _offer = (widget.order.data['offerName'] ?? '').toString();
+  late bool _optIn = widget.order.data['marketingOptIn'] == true;
+  bool get _hasPhone => widget.order.customerPhone.trim().isNotEmpty;
+
   @override
   void dispose() {
     _dValue.dispose();
@@ -89,6 +94,8 @@ class _SettleSheetState extends State<_SettleSheet> {
         cashReceived: _cashReceived,
         complete: complete,
         assignBillNumber: widget.settings.autoGenBillNumber,
+        offerName: _offer,
+        marketingOptIn: _hasPhone && _optIn,
       );
       if (!mounted) return;
       final parent = widget.parentContext;
@@ -203,6 +210,36 @@ class _SettleSheetState extends State<_SettleSheet> {
               ),
             ],
             const SizedBox(height: Space.lg),
+
+            // Grow: which offer brought this bill.
+            if (widget.settings.growOffers.isNotEmpty || _offer.isNotEmpty) ...[
+              Text(tr('Offer used'), style: context.text.titleSmall),
+              const SizedBox(height: Space.sm),
+              Wrap(
+                spacing: Space.sm,
+                runSpacing: Space.xs,
+                children: [
+                  ChoiceChip(label: Text(tr('None')), selected: _offer.isEmpty, onSelected: (_) => setState(() => _offer = '')),
+                  for (final o in {...widget.settings.growOffers, if (_offer.isNotEmpty) _offer})
+                    ChoiceChip(key: Key('offer-$o'), label: Text(o), selected: _offer == o, onSelected: (_) => setState(() => _offer = o)),
+                ],
+              ),
+              const SizedBox(height: Space.lg),
+            ],
+
+            // Grow: consent for offers on WhatsApp (asked, never assumed).
+            if (_hasPhone) ...[
+              CheckboxListTile(
+                key: const Key('marketing-opt-in'),
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                value: _optIn,
+                onChanged: (v) => setState(() => _optIn = v ?? false),
+                title: Text(tr('Customer agrees to get offers on WhatsApp')),
+                subtitle: Text(tr('Ask first. They can say STOP any time.'), style: TextStyle(color: p.inkSubtle, fontSize: 12)),
+              ),
+              const SizedBox(height: Space.sm),
+            ],
 
             // Payment method
             Text(tr('Payment method'), style: context.text.titleSmall),

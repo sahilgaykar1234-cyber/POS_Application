@@ -319,8 +319,13 @@ class OrderService {
     required double? cashReceived,
     required bool complete,
     bool assignBillNumber = true,
+    String offerName = '',
+    bool marketingOptIn = false,
   }) {
+    final offer = offerName.trim();
     return _patchOrder(order, assignBillNumber: assignBillNumber, (cur) {
+      // Consent is only meaningful with a phone number on the bill.
+      final optIn = marketingOptIn && (cur['customerPhone'] ?? '').toString().trim().isNotEmpty;
       final bill = Bill.compute(
         items: ((cur['items'] as List?) ?? const []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)),
         gstEnabled: cur['hasGst'] == true,
@@ -342,8 +347,13 @@ class OrderService {
           if (cash) 'changeReturned': (cashReceived - bill.total).clamp(0, double.infinity),
           if (complete) 'status': 'completed',
           if (complete) 'kitchenStatus': 'completed',
+          // Grow: which offer brought this bill, and WhatsApp offers consent.
+          if (offer.isNotEmpty) 'offerName': offer,
+          if (optIn) 'marketingOptIn': true,
         },
         remove: {
+          if (offer.isEmpty) 'offerName',
+          if (!optIn) 'marketingOptIn',
           if (discountType == DiscountType.none) ...['discountType', 'discountValue'],
           if (bill.discount <= 0) 'discountGiven',
           if (!cash) ...['cashReceived', 'changeReturned'],

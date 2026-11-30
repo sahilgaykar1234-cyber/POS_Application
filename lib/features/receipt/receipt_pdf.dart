@@ -5,6 +5,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import '../grow/bill_promo.dart';
 import 'receipt_data.dart';
 
 /// The full bill as a PDF, laid out like the printed receipt (same lines, in
@@ -134,6 +135,26 @@ Future<Uint8List> buildReceiptPdf(ReceiptData r, {ReceiptPdfFonts? fonts}) async
           if (thanks.isNotEmpty) ...[
             dashed(),
             for (final t in thanks) text(t, color: muted, align: pw.TextAlign.center),
+          ],
+          if (r.promo.isNotEmpty) ...[
+            dashed(),
+            pw.Container(
+              padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+              decoration: pw.BoxDecoration(border: pw.Border.all(width: 1)),
+              child: text(r.promo, bold: true, align: pw.TextAlign.center),
+            ),
+          ],
+          if (r.reviewUrl != null) ...[
+            pw.SizedBox(height: 8),
+            // On a phone the PDF is opened, not scanned: the QR is also a link.
+            pw.UrlLink(
+              destination: r.reviewUrl!,
+              child: pw.Column(children: [
+                pw.BarcodeWidget(barcode: pw.Barcode.qrCode(), data: r.reviewUrl!, width: 72, height: 72, drawText: false),
+                pw.SizedBox(height: 3),
+                text('$kReviewQrCaption (tap)', size: 8.5, color: muted, align: pw.TextAlign.center),
+              ]),
+            ),
           ],
         ],
       ),

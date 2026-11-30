@@ -12,3 +12,7 @@ Future<ShareFileResult> shareFile(Uint8List bytes, String fileName, String mimeT
     ShareFileResult.unsupported;
 
 void downloadFile(Uint8List bytes, String fileName, String mimeType) {}
+
+Future<Uint8List?> fetchBytes(String url) async => null;
+
+void openInNewTab(String url) {}

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import '../grow/bill_promo.dart';
 import '../orders/bill_numbers.dart';
 
 /// The receipt as ESC/POS bytes for a 58 mm thermal printer. Shared by the
@@ -35,6 +36,20 @@ class EscPosReceipt {
   static void _bold(bool on) => _raw([0x1B, 0x45, on ? 1 : 0]);
   static void _size(int n) => _raw([0x1D, 0x21, n]); // 0x00 normal, 0x11 double, 0x01 tall
   static void _divider() => _line('-' * lineWidth);
+
+  /// Native ESC/POS QR code (GS ( k, model 2). Printers without QR support
+  /// skip these bytes; the caption under it still prints.
+  static void _qr(String data, {int moduleSize = 5}) {
+    final bytes = utf8.encode(data);
+    if (bytes.length > 700) return;
+    final len = bytes.length + 3;
+    _raw([0x1D, 0x28, 0x6B, 0x04, 0x00, 0x31, 0x41, 0x32, 0x00]); // model 2
+    _raw([0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x43, moduleSize]); // module size
+    _raw([0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x45, 0x31]); // error correction M
+    _raw([0x1D, 0x28, 0x6B, len & 0xFF, (len >> 8) & 0xFF, 0x31, 0x50, 0x30, ...bytes]); // store
+    _raw([0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x51, 0x30]); // print
+    _b.add(0x0A);
+  }
 
   static String _s(dynamic v) => (v ?? '').toString().trim();
 
@@ -333,6 +348,23 @@ class EscPosReceipt {
     // ---- Footer ----
     _centerText(_s(settings['thankYouMessage']), bold: true);
     _centerText(_s(settings['receiptFooter']));
+
+    // ---- Grow › bill promotions (not on cancelled bills) ----
+    if (_s(order['status']).toLowerCase() != 'cancelled') {
+      final promo = billPromoOf(settings['billPromoText']);
+      if (promo.isNotEmpty) {
+        _divider();
+        _centerText(promo, bold: true);
+      }
+      final review = reviewLinkOrNull(settings['googleReviewUrl']);
+      if (review != null) {
+        _divider();
+        _align(1);
+        _qr(review);
+        _align(0);
+        _centerText(kReviewQrCaption);
+      }
+    }
     _centerText('* POWERED BY CAFE POS *');
 
     _raw([0x0A, 0x0A, 0x0A, 0x0A]); // feed

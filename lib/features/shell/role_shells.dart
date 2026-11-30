@@ -9,6 +9,7 @@ import '../../core/theme/tokens.dart';
 import '../../core/web/favicon.dart';
 import '../../core/widgets/confirm_dialog.dart';
 import '../customers/customers_screen.dart';
+import '../grow/grow_screen.dart';
 import '../kitchen/kitchen_screen.dart';
 import '../kitchen/order_alerts_host.dart';
 import '../manager/manager_home_screen.dart';
@@ -175,6 +176,7 @@ class _ManagerShellState extends State<ManagerShell> {
         ShellDestination(icon: Icons.restaurant_menu_outlined, selectedIcon: Icons.restaurant_menu, label: tr('Menu'), onMobileBar: true),
         ShellDestination(icon: Icons.insights_outlined, selectedIcon: Icons.insights, label: tr('Reports')),
         ShellDestination(icon: Icons.groups_outlined, selectedIcon: Icons.groups, label: tr('Customers')),
+        ShellDestination(icon: Icons.campaign_outlined, selectedIcon: Icons.campaign, label: tr('Grow')),
         ShellDestination(icon: Icons.settings_outlined, selectedIcon: Icons.settings, label: tr('Settings')),
       ],
       builders: [
@@ -186,6 +188,7 @@ class _ManagerShellState extends State<ManagerShell> {
         (_) => MenuManagementScreen(cafeId: cafeId),
         (_) => const ReportsScreen(),
         (_) => const CustomersScreen(),
+        (_) => const GrowScreen(),
         (_) => const SettingsScreen(),
       ],
     );

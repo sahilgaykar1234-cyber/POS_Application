@@ -187,6 +187,38 @@ cd firestore-tests && npm test                  # security rules on the emulator
 
 ---
 
+## 10. Grow (posters + bill promotions)
+
+Manager › **Grow**. No new collections. What Grow writes in Firebase:
+
+| Where | Field | When |
+|---|---|---|
+| `cafes/{id}/settings/business` | `billPromoText`, `googleReviewUrl`, `growOffers` (≤ 10 names) | Manager saves them in Grow |
+| the bill itself (`orders/{id}`) | `offerName` | Picked in *Settle bill* – same write as the payment |
+| the bill itself | `marketingOptIn: true` | Customer agreed (box in *Settle bill*) – same write |
+| the customer's bills | `marketingOptIn: false` | *Stop messages* in Win back (cancelled bills skipped) |
+
+Insights and offer results use the orders the daily screens already load (no
+extra reads). *Win back regulars* reads the bills with `marketingOptIn ==
+true` once, when the list is opened. Remember to mention WhatsApp offers in
+`web/privacy.html` before using Win back. Posters are drawn in the browser, shared
+through the phone's share sheet or downloaded, and saved designs live only in
+that browser (they don't sync to other devices; clearing site data removes
+them). No Firebase Storage uploads, no new collections, no rule changes.
+
+**Menu photos on posters (once):** the browser may only read Storage photos
+into a poster if the bucket allows it (CORS). Without this, posters still work
+with "Photo from this device" or without a photo.
+
+```bash
+cd ~/pos_app
+gcloud storage buckets update gs://suratpos.firebasestorage.app --cors-file=storage_cors.json
+```
+
+Add your custom domain to `storage_cors.json` when you set one up.
+
+---
+
 ## Reference
 
 **Roles**

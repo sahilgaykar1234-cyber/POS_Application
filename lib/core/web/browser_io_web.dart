@@ -71,3 +71,19 @@ void downloadFile(Uint8List bytes, String fileName, String mimeType) {
   a.remove();
   Timer(const Duration(seconds: 30), () => web.URL.revokeObjectURL(url));
 }
+
+/// Downloads [url] into memory (e.g. a menu photo for a poster). Null if it
+/// fails – Firebase Storage needs a CORS setting for this (docs/SETUP.md).
+Future<Uint8List?> fetchBytes(String url) async {
+  try {
+    final res = await web.window.fetch(url.toJS).toDart;
+    if (!res.ok) return null;
+    final buf = await res.arrayBuffer().toDart;
+    return buf.toDart.asUint8List();
+  } catch (_) {
+    return null;
+  }
+}
+
+/// Opens [url] in a new tab.
+void openInNewTab(String url) => web.window.open(url, '_blank');
