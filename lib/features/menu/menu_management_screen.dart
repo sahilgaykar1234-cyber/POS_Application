@@ -1,10 +1,14 @@
+import 'dart:typed_data';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/ui.dart';
 import '../../core/widgets/confirm_dialog.dart';
+import '../../core/web/browser_io.dart';
 import 'menu_models.dart';
+import 'menu_photo.dart';
 import 'menu_repository.dart';
 import 'package:pos_app/core/i18n/tr.dart';
 
@@ -677,7 +681,7 @@ class _ItemThumb extends StatelessWidget {
       child: SizedBox(
         width: 44,
         height: 44,
-        child: url == null ? ph : Image.network(url!, fit: BoxFit.cover, errorBuilder: (_, _, _) => ph),
+        child: url == null ? ph : menuPhoto(url!, fallback: ph),
       ),
     );
   }
@@ -743,7 +747,8 @@ class _MenuItemEditorScreenState extends State<MenuItemEditorScreen> {
   late bool _jain = widget.item?.isJain ?? false;
   late int _spicy = widget.item?.spicyLevel ?? 0;
   late String? _imageUrl = widget.item?.imageUrl;
-  PlatformFile? _newImage;
+  Uint8List? _newImage;
+  bool _shrinking = false;
   late final List<_VariantRow> _variants = (widget.item?.variants.isNotEmpty ?? false)
       ? widget.item!.variants.map(_VariantRow.new).toList()
       : [_VariantRow(MenuVariant(label: 'Standard', price: 0))..price.text = ''];
@@ -769,15 +774,28 @@ class _MenuItemEditorScreenState extends State<MenuItemEditorScreen> {
     final res = await FilePicker.platform.pickFiles(type: FileType.image, withData: true);
     final f = res?.files.single;
     if (f == null || f.bytes == null) return;
-    if (f.size > 2 * 1024 * 1024) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr('Please choose a photo under 2 MB.'))),
-        );
-      }
+    if (f.size > kMenuPhotoMaxInput) {
+      _snack(tr('Please choose a photo under 15 MB.'));
       return;
     }
-    setState(() => _newImage = f);
+    setState(() => _shrinking = true);
+    // The photo is kept inside the menu item, so shrink it to a small
+    // menu-sized JPEG (about 30–60 KB).
+    var small = await shrinkImage(f.bytes!, _contentType(f.name), maxSide: kMenuPhotoMaxSide, quality: kMenuPhotoQuality);
+    if (small != null && small.lengthInBytes > kMenuPhotoMaxBytes) {
+      small = await shrinkImage(f.bytes!, _contentType(f.name), maxSide: 360, quality: 0.6);
+    }
+    if (!mounted) return;
+    setState(() => _shrinking = false);
+    if (small == null || small.lengthInBytes > kMenuPhotoMaxBytes) {
+      _snack(tr('Could not use this photo. Please try a different one.'));
+      return;
+    }
+    setState(() => _newImage = small);
+  }
+
+  void _snack(String msg) {
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
   }
 
   String _contentType(String name) {
@@ -823,7 +841,7 @@ class _MenuItemEditorScreenState extends State<MenuItemEditorScreen> {
         subcategoryId: subValid ? _subcategoryId : null,
         name: _name.text.trim(),
         description: _desc.text.trim(),
-        imageUrl: _imageUrl,
+        imageUrl: _newImage != null ? menuPhotoDataUrl(_newImage!) : _imageUrl,
         isAvailable: _available,
         isJain: _jain,
         spicyLevel: _spicy,
@@ -833,12 +851,9 @@ class _MenuItemEditorScreenState extends State<MenuItemEditorScreen> {
         addOns: addOns,
       );
 
-      final id = await widget.repo.saveItem(item, isNew: isNew);
-      if (_newImage != null) {
-        final url = await widget.repo.uploadItemImage(id, _newImage!.bytes!, _contentType(_newImage!.name));
-        await widget.repo.itemRef(id).update({'imageUrl': url});
-      } else if (!isNew && _imageUrl == null && widget.item?.imageUrl != null) {
-        await widget.repo.itemRef(id).update({'imageUrl': null});
+      final id = await widget.repo.saveItem(item, isNew: isNew).timeout(const Duration(seconds: 20));
+      if (!isNew && _newImage == null && _imageUrl == null && widget.item?.imageUrl != null) {
+        await widget.repo.itemRef(id).update({'imageUrl': null}).timeout(const Duration(seconds: 20));
       }
       if (mounted) Navigator.pop(context, true);
     } on MenuActionBlocked catch (e) {
@@ -873,7 +888,7 @@ class _MenuItemEditorScreenState extends State<MenuItemEditorScreen> {
           Padding(
             padding: const EdgeInsets.only(right: 10),
             child: ElevatedButton.icon(
-              onPressed: _saving ? null : _save,
+              onPressed: _saving || _shrinking ? null : _save,
               icon: _saving
                   ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                   : const Icon(Icons.save, size: 18),
@@ -1147,17 +1162,19 @@ class _MenuItemEditorScreenState extends State<MenuItemEditorScreen> {
     return Column(
       children: [
         GestureDetector(
-          onTap: _pickImage,
+          onTap: _shrinking || _saving ? null : _pickImage,
           child: ClipRRect(
             borderRadius: BorderRadius.circular(12),
             child: Container(
               width: 110,
               height: 110,
               color: context.palette.surfaceAlt,
-              child: _newImage != null
-                  ? Image.memory(_newImage!.bytes!, fit: BoxFit.cover)
+              child: _shrinking
+                  ? const Center(child: SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.5)))
+                  : _newImage != null
+                  ? Image.memory(_newImage!, fit: BoxFit.cover)
                   : _imageUrl != null
-                      ? Image.network(_imageUrl!, fit: BoxFit.cover, errorBuilder: (_, _, _) => const Icon(Icons.broken_image))
+                      ? menuPhoto(_imageUrl!, fallback: const Icon(Icons.broken_image))
                       : Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [

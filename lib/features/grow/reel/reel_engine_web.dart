@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' show Color;
@@ -8,13 +9,18 @@ import 'dart:ui_web' as ui_web;
 import 'package:web/web.dart' as web;
 
 import '../../../core/web/browser_io.dart';
+import 'mp4_muxer.dart';
 import 'reel_script.dart';
 
-/// Draws and records a [ReelScript] in the browser: canvas 2D at 30 fps,
-/// recorded with MediaRecorder (MP4 where the browser can, else WebM).
-/// Silent video (music can be added in Instagram). Nothing is uploaded.
+/// Draws and records a [ReelScript] in the browser: canvas 2D at 30 fps.
+/// Encoded frame by frame with WebCodecs into a proper MP4 (real duration,
+/// so WhatsApp/Instagram show 0:10, and no dropped frames). Browsers
+/// without WebCodecs fall back to MediaRecorder. Silent video. Nothing is
+/// uploaded.
 
-bool get canMakeReels => recordableVideoType() != null;
+bool get _hasWebCodecs => web.window.has('VideoEncoder') && web.window.has('VideoFrame');
+
+bool get canMakeReels => _hasWebCodecs || recordableVideoType() != null;
 
 // ------------------------------------------------------------------ fonts --
 
@@ -594,6 +600,14 @@ Future<RecordedVideo?> makeReel(
   Uint8List? logo,
   void Function(double progress)? onProgress,
 }) async {
+  if (_hasWebCodecs) {
+    try {
+      final mp4 = await _encodeMp4(script, photos: photos, logo: logo, onProgress: onProgress);
+      if (mp4 != null) return mp4;
+    } catch (_) {
+      // Fall back to the recorder below.
+    }
+  }
   final type = recordableVideoType();
   if (type == null) return null;
   await _loadFonts();
@@ -641,6 +655,93 @@ Future<RecordedVideo?> makeReel(
     for (final tr in stream.getTracks().toDart) {
       tr.stop();
     }
+  }
+}
+
+const _avcCodecs = ['avc1.640028', 'avc1.4d0028', 'avc1.42e028', 'avc1.640032', 'avc1.42e032'];
+
+/// Frame-by-frame H.264 encode, then a plain MP4 with the real duration.
+/// Runs faster than real time on most phones and never drops frames.
+Future<RecordedVideo?> _encodeMp4(
+  ReelScript script, {
+  List<Uint8List> photos = const [],
+  Uint8List? logo,
+  void Function(double progress)? onProgress,
+}) async {
+  const w = ReelScript.width, h = ReelScript.height, fps = ReelScript.fps;
+  web.VideoEncoderConfig config(String codec) => web.VideoEncoderConfig(
+        codec: codec,
+        width: w,
+        height: h,
+        bitrate: 6000000,
+        framerate: fps,
+      );
+  web.VideoEncoderConfig? chosen;
+  for (final c in _avcCodecs) {
+    try {
+      final s = await web.VideoEncoder.isConfigSupported(config(c)).toDart;
+      if (s.supported) {
+        chosen = config(c);
+        break;
+      }
+    } catch (_) {}
+  }
+  if (chosen == null) return null;
+
+  await _loadFonts();
+  final imgs = [for (final p in photos) await _image(p)].whereType<web.HTMLImageElement>().toList();
+  final logoImg = await _image(logo);
+  final canvas = web.document.createElement('canvas') as web.HTMLCanvasElement
+    ..width = w
+    ..height = h;
+  final ctx = canvas.getContext('2d') as web.CanvasRenderingContext2D;
+  final painter = ReelPainter(ctx, script, photos: imgs, logo: logoImg);
+
+  final samples = <Mp4Sample>[];
+  Uint8List? avcC;
+  Object? failure;
+  final encoder = web.VideoEncoder(web.VideoEncoderInit(
+    output: ((web.EncodedVideoChunk chunk, [JSObject? meta]) {
+      final data = Uint8List(chunk.byteLength);
+      chunk.copyTo(data.toJS);
+      samples.add(Mp4Sample(data, key: chunk.type == 'key'));
+      final desc = meta?.getProperty<JSObject?>('decoderConfig'.toJS)?.getProperty<JSAny?>('description'.toJS);
+      if (desc != null && avcC == null) {
+        avcC = desc.isA<JSArrayBuffer>()
+            ? (desc as JSArrayBuffer).toDart.asUint8List()
+            : Uint8List.fromList((desc as JSUint8Array).toDart);
+      }
+    }).toJS,
+    error: ((JSAny e) => failure = e).toJS,
+  ));
+  try {
+    encoder.configure(chosen);
+    final total = (ReelScript.seconds * fps).round();
+    final frameUs = 1000000 ~/ fps;
+    for (var i = 0; i < total; i++) {
+      if (failure != null) return null;
+      painter.frame(i / fps);
+      final frame = web.VideoFrame(canvas, web.VideoFrameInit(timestamp: i * frameUs, duration: frameUs));
+      encoder.encode(frame, web.VideoEncoderEncodeOptions(keyFrame: i % (fps * 2) == 0));
+      frame.close();
+      // Don't queue too many frames; let the page breathe so the progress
+      // bar moves.
+      while (encoder.encodeQueueSize > 6) {
+        await Future<void>.delayed(const Duration(milliseconds: 4));
+      }
+      if (i % 3 == 0) {
+        onProgress?.call(i / total);
+        await Future<void>.delayed(Duration.zero);
+      }
+    }
+    await encoder.flush().toDart.timeout(const Duration(seconds: 30));
+    onProgress?.call(1);
+    if (failure != null || avcC == null || samples.length < total ~/ 2) return null;
+    return RecordedVideo(muxH264Mp4(width: w, height: h, fps: fps, avcC: avcC!, samples: samples), 'video/mp4');
+  } finally {
+    try {
+      encoder.close();
+    } catch (_) {}
   }
 }
 

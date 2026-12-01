@@ -12,6 +12,7 @@ import '../../core/utils/formatters.dart';
 import '../../core/widgets/ui.dart';
 import '../menu/item_picker_sheet.dart';
 import '../menu/menu_models.dart';
+import '../menu/menu_photo.dart';
 import '../menu/menu_repository.dart';
 import '../orders/bill_numbers.dart';
 import '../orders/custom_item_dialog.dart';
@@ -1382,11 +1383,7 @@ class _ItemImage extends StatelessWidget {
       ),
     );
     if (item.imageUrl == null) return placeholder;
-    return Image.network(
-      item.imageUrl!,
-      fit: BoxFit.cover,
-      errorBuilder: (_, _, _) => placeholder,
-    );
+    return menuPhoto(item.imageUrl!, fallback: placeholder);
   }
 }
 

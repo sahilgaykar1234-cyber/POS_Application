@@ -27,6 +27,7 @@ class RecordedVideo {
 }
 
 Future<Uint8List?> pngToJpeg(Uint8List png, {double quality = 0.92}) async => null;
+Future<Uint8List?> shrinkImage(Uint8List bytes, String mime, {int maxSide = 800, double quality = 0.8}) async => null;
 
 String? recordableVideoType() => null;
 

@@ -138,7 +138,7 @@ class MenuRepository {
 
   Future<void> deleteItem(MenuItem item) async {
     await _items.doc(item.id).delete();
-    if (item.imageUrl != null) {
+    if (item.imageUrl != null && item.imageUrl!.startsWith('https://')) {
       try {
         await FirebaseStorage.instance.refFromURL(item.imageUrl!).delete();
       } catch (_) {
@@ -162,7 +162,7 @@ class MenuRepository {
   DocumentReference<Map<String, dynamic>> subcategoryRef(String id) => _subs.doc(id);
   DocumentReference<Map<String, dynamic>> itemRef(String id) => _items.doc(id);
 
-  /// Uploads a food photo (max 2 MB, enforced by storage.rules too) and
+  /// Uploads a food photo (shrunk to ~800 px in the browser first; max 2 MB, enforced by storage.rules too) and
   /// returns its download URL.
   Future<String> uploadItemImage(String itemId, Uint8List bytes, String contentType) async {
     if (bytes.lengthInBytes > 2 * 1024 * 1024) {
