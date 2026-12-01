@@ -18,6 +18,12 @@ class MenuActionBlocked implements Exception {
 
 /// All menu reads/writes for one cafe. Every path is under cafes/{cafeId}/,
 /// so one cafe's menu can never touch another's.
+/// Menu photos: phone photos up to 15 MB are accepted and shrunk to
+/// [kMenuPhotoMaxSide] px before upload; uploads stay under 2 MB.
+const kMenuPhotoMaxInput = 15 * 1024 * 1024;
+const kMenuPhotoMaxUpload = 2 * 1024 * 1024;
+const kMenuPhotoMaxSide = 800;
+
 class MenuRepository {
   MenuRepository(this.cafeId);
 
@@ -162,7 +168,7 @@ class MenuRepository {
   DocumentReference<Map<String, dynamic>> subcategoryRef(String id) => _subs.doc(id);
   DocumentReference<Map<String, dynamic>> itemRef(String id) => _items.doc(id);
 
-  /// Uploads a food photo (max 2 MB, enforced by storage.rules too) and
+  /// Uploads a food photo (shrunk to ~800 px in the browser first; max 2 MB, enforced by storage.rules too) and
   /// returns its download URL.
   Future<String> uploadItemImage(String itemId, Uint8List bytes, String contentType) async {
     if (bytes.lengthInBytes > 2 * 1024 * 1024) {

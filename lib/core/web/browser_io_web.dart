@@ -132,6 +132,33 @@ Future<Uint8List?> pngToJpeg(Uint8List png, {double quality = 0.92}) async {
   }
 }
 
+/// Shrinks a photo so its longest side is at most [maxSide] and saves it
+/// as JPEG (white behind transparent parts). Null if the browser can't.
+Future<Uint8List?> shrinkImage(Uint8List bytes, String mime, {int maxSide = 800, double quality = 0.8}) async {
+  try {
+    final img = await _loadImage(bytes, mime).timeout(const Duration(seconds: 15));
+    final w = img.naturalWidth, h = img.naturalHeight;
+    if (w == 0 || h == 0) return null;
+    final scale = (maxSide / (w > h ? w : h)).clamp(0.0, 1.0);
+    final cw = (w * scale).round(), ch = (h * scale).round();
+    final canvas = web.document.createElement('canvas') as web.HTMLCanvasElement
+      ..width = cw
+      ..height = ch;
+    final ctx = canvas.getContext('2d') as web.CanvasRenderingContext2D;
+    ctx.fillStyle = '#ffffff'.toJS;
+    ctx.fillRect(0, 0, cw, ch);
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImageScaled(img, 0, 0, cw.toDouble(), ch.toDouble());
+    final done = Completer<web.Blob?>();
+    canvas.toBlob(((web.Blob? b) => done.complete(b)).toJS, 'image/jpeg', quality.toJS);
+    final blob = await done.future.timeout(const Duration(seconds: 10));
+    if (blob == null) return null;
+    return (await blob.arrayBuffer().toDart).toDart.asUint8List();
+  } catch (_) {
+    return null;
+  }
+}
+
 /// Best video type this browser can record: MP4 first (Instagram needs
 /// it), else WebM. Null if it can't record at all.
 String? recordableVideoType() {

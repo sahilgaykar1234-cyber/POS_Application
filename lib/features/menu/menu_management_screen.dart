@@ -1,9 +1,12 @@
+import 'dart:typed_data';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/ui.dart';
 import '../../core/widgets/confirm_dialog.dart';
+import '../../core/web/browser_io.dart';
 import 'menu_models.dart';
 import 'menu_repository.dart';
 import 'package:pos_app/core/i18n/tr.dart';
@@ -743,7 +746,9 @@ class _MenuItemEditorScreenState extends State<MenuItemEditorScreen> {
   late bool _jain = widget.item?.isJain ?? false;
   late int _spicy = widget.item?.spicyLevel ?? 0;
   late String? _imageUrl = widget.item?.imageUrl;
-  PlatformFile? _newImage;
+  Uint8List? _newImage;
+  String _newImageType = 'image/jpeg';
+  bool _shrinking = false;
   late final List<_VariantRow> _variants = (widget.item?.variants.isNotEmpty ?? false)
       ? widget.item!.variants.map(_VariantRow.new).toList()
       : [_VariantRow(MenuVariant(label: 'Standard', price: 0))..price.text = ''];
@@ -769,15 +774,29 @@ class _MenuItemEditorScreenState extends State<MenuItemEditorScreen> {
     final res = await FilePicker.platform.pickFiles(type: FileType.image, withData: true);
     final f = res?.files.single;
     if (f == null || f.bytes == null) return;
-    if (f.size > 2 * 1024 * 1024) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr('Please choose a photo under 2 MB.'))),
-        );
-      }
+    if (f.size > kMenuPhotoMaxInput) {
+      _snack(tr('Please choose a photo under 15 MB.'));
       return;
     }
-    setState(() => _newImage = f);
+    setState(() => _shrinking = true);
+    // Phone photos are 3–8 MB; menu thumbnails need ~800 px. Shrinking here
+    // makes the upload fast and keeps the POS menu quick to load.
+    final small = await shrinkImage(f.bytes!, _contentType(f.name), maxSide: kMenuPhotoMaxSide, quality: 0.8);
+    if (!mounted) return;
+    setState(() => _shrinking = false);
+    final bytes = small ?? f.bytes!;
+    if (bytes.lengthInBytes > kMenuPhotoMaxUpload) {
+      _snack(tr('Please choose a photo under 2 MB.'));
+      return;
+    }
+    setState(() {
+      _newImage = bytes;
+      _newImageType = small != null ? 'image/jpeg' : _contentType(f.name);
+    });
+  }
+
+  void _snack(String msg) {
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
   }
 
   String _contentType(String name) {
@@ -833,12 +852,20 @@ class _MenuItemEditorScreenState extends State<MenuItemEditorScreen> {
         addOns: addOns,
       );
 
-      final id = await widget.repo.saveItem(item, isNew: isNew);
+      final id = await widget.repo.saveItem(item, isNew: isNew).timeout(const Duration(seconds: 20));
       if (_newImage != null) {
-        final url = await widget.repo.uploadItemImage(id, _newImage!.bytes!, _contentType(_newImage!.name));
-        await widget.repo.itemRef(id).update({'imageUrl': url});
+        // The item is already saved; a slow or failed photo upload must not
+        // leave Save spinning forever.
+        try {
+          final url = await widget.repo.uploadItemImage(id, _newImage!, _newImageType).timeout(const Duration(seconds: 30));
+          await widget.repo.itemRef(id).update({'imageUrl': url}).timeout(const Duration(seconds: 20));
+        } on MenuActionBlocked catch (e) {
+          _snack(e.message);
+        } catch (_) {
+          _snack(tr('Item saved, but the photo could not be uploaded. Please check your connection and add the photo again.'));
+        }
       } else if (!isNew && _imageUrl == null && widget.item?.imageUrl != null) {
-        await widget.repo.itemRef(id).update({'imageUrl': null});
+        await widget.repo.itemRef(id).update({'imageUrl': null}).timeout(const Duration(seconds: 20));
       }
       if (mounted) Navigator.pop(context, true);
     } on MenuActionBlocked catch (e) {
@@ -873,7 +900,7 @@ class _MenuItemEditorScreenState extends State<MenuItemEditorScreen> {
           Padding(
             padding: const EdgeInsets.only(right: 10),
             child: ElevatedButton.icon(
-              onPressed: _saving ? null : _save,
+              onPressed: _saving || _shrinking ? null : _save,
               icon: _saving
                   ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                   : const Icon(Icons.save, size: 18),
@@ -1147,15 +1174,17 @@ class _MenuItemEditorScreenState extends State<MenuItemEditorScreen> {
     return Column(
       children: [
         GestureDetector(
-          onTap: _pickImage,
+          onTap: _shrinking || _saving ? null : _pickImage,
           child: ClipRRect(
             borderRadius: BorderRadius.circular(12),
             child: Container(
               width: 110,
               height: 110,
               color: context.palette.surfaceAlt,
-              child: _newImage != null
-                  ? Image.memory(_newImage!.bytes!, fit: BoxFit.cover)
+              child: _shrinking
+                  ? const Center(child: SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.5)))
+                  : _newImage != null
+                  ? Image.memory(_newImage!, fit: BoxFit.cover)
                   : _imageUrl != null
                       ? Image.network(_imageUrl!, fit: BoxFit.cover, errorBuilder: (_, _, _) => const Icon(Icons.broken_image))
                       : Column(
