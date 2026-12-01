@@ -18,12 +18,6 @@ class MenuActionBlocked implements Exception {
 
 /// All menu reads/writes for one cafe. Every path is under cafes/{cafeId}/,
 /// so one cafe's menu can never touch another's.
-/// Menu photos: phone photos up to 15 MB are accepted and shrunk to
-/// [kMenuPhotoMaxSide] px before upload; uploads stay under 2 MB.
-const kMenuPhotoMaxInput = 15 * 1024 * 1024;
-const kMenuPhotoMaxUpload = 2 * 1024 * 1024;
-const kMenuPhotoMaxSide = 800;
-
 class MenuRepository {
   MenuRepository(this.cafeId);
 
@@ -144,7 +138,7 @@ class MenuRepository {
 
   Future<void> deleteItem(MenuItem item) async {
     await _items.doc(item.id).delete();
-    if (item.imageUrl != null) {
+    if (item.imageUrl != null && item.imageUrl!.startsWith('https://')) {
       try {
         await FirebaseStorage.instance.refFromURL(item.imageUrl!).delete();
       } catch (_) {

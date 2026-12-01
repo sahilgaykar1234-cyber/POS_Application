@@ -210,6 +210,7 @@ const Map<String, String> kMr = {
   'Could not start BrandLift POS': 'BrandLift POS सुरू होऊ शकले नाही',
   'Could not update the order. Please check your connection.': 'ऑर्डर अपडेट होऊ शकली नाही. कृपया कनेक्शन तपासा.',
   'Could not update. Please check your connection.': 'अपडेट होऊ शकले नाही. कृपया कनेक्शन तपासा.',
+  'Could not use this photo. Please try a different one.': 'हा फोटो वापरता आला नाही. कृपया दुसरा फोटो वापरून पाहा.',
   'Could not {0}. ': '{0} होऊ शकले नाही.',
   'Counter flyer': 'काउंटर फ्लायर',
   'Counter flyer (print)': 'काउंटर फ्लायर (प्रिंट)',

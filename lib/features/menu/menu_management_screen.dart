@@ -8,6 +8,7 @@ import '../../core/widgets/ui.dart';
 import '../../core/widgets/confirm_dialog.dart';
 import '../../core/web/browser_io.dart';
 import 'menu_models.dart';
+import 'menu_photo.dart';
 import 'menu_repository.dart';
 import 'package:pos_app/core/i18n/tr.dart';
 
@@ -680,7 +681,7 @@ class _ItemThumb extends StatelessWidget {
       child: SizedBox(
         width: 44,
         height: 44,
-        child: url == null ? ph : Image.network(url!, fit: BoxFit.cover, errorBuilder: (_, _, _) => ph),
+        child: url == null ? ph : menuPhoto(url!, fallback: ph),
       ),
     );
   }
@@ -747,7 +748,6 @@ class _MenuItemEditorScreenState extends State<MenuItemEditorScreen> {
   late int _spicy = widget.item?.spicyLevel ?? 0;
   late String? _imageUrl = widget.item?.imageUrl;
   Uint8List? _newImage;
-  String _newImageType = 'image/jpeg';
   bool _shrinking = false;
   late final List<_VariantRow> _variants = (widget.item?.variants.isNotEmpty ?? false)
       ? widget.item!.variants.map(_VariantRow.new).toList()
@@ -779,20 +779,19 @@ class _MenuItemEditorScreenState extends State<MenuItemEditorScreen> {
       return;
     }
     setState(() => _shrinking = true);
-    // Phone photos are 3–8 MB; menu thumbnails need ~800 px. Shrinking here
-    // makes the upload fast and keeps the POS menu quick to load.
-    final small = await shrinkImage(f.bytes!, _contentType(f.name), maxSide: kMenuPhotoMaxSide, quality: 0.8);
+    // The photo is kept inside the menu item, so shrink it to a small
+    // menu-sized JPEG (about 30–60 KB).
+    var small = await shrinkImage(f.bytes!, _contentType(f.name), maxSide: kMenuPhotoMaxSide, quality: kMenuPhotoQuality);
+    if (small != null && small.lengthInBytes > kMenuPhotoMaxBytes) {
+      small = await shrinkImage(f.bytes!, _contentType(f.name), maxSide: 360, quality: 0.6);
+    }
     if (!mounted) return;
     setState(() => _shrinking = false);
-    final bytes = small ?? f.bytes!;
-    if (bytes.lengthInBytes > kMenuPhotoMaxUpload) {
-      _snack(tr('Please choose a photo under 2 MB.'));
+    if (small == null || small.lengthInBytes > kMenuPhotoMaxBytes) {
+      _snack(tr('Could not use this photo. Please try a different one.'));
       return;
     }
-    setState(() {
-      _newImage = bytes;
-      _newImageType = small != null ? 'image/jpeg' : _contentType(f.name);
-    });
+    setState(() => _newImage = small);
   }
 
   void _snack(String msg) {
@@ -842,7 +841,7 @@ class _MenuItemEditorScreenState extends State<MenuItemEditorScreen> {
         subcategoryId: subValid ? _subcategoryId : null,
         name: _name.text.trim(),
         description: _desc.text.trim(),
-        imageUrl: _imageUrl,
+        imageUrl: _newImage != null ? menuPhotoDataUrl(_newImage!) : _imageUrl,
         isAvailable: _available,
         isJain: _jain,
         spicyLevel: _spicy,
@@ -853,18 +852,7 @@ class _MenuItemEditorScreenState extends State<MenuItemEditorScreen> {
       );
 
       final id = await widget.repo.saveItem(item, isNew: isNew).timeout(const Duration(seconds: 20));
-      if (_newImage != null) {
-        // The item is already saved; a slow or failed photo upload must not
-        // leave Save spinning forever.
-        try {
-          final url = await widget.repo.uploadItemImage(id, _newImage!, _newImageType).timeout(const Duration(seconds: 30));
-          await widget.repo.itemRef(id).update({'imageUrl': url}).timeout(const Duration(seconds: 20));
-        } on MenuActionBlocked catch (e) {
-          _snack(e.message);
-        } catch (_) {
-          _snack(tr('Item saved, but the photo could not be uploaded. Please check your connection and add the photo again.'));
-        }
-      } else if (!isNew && _imageUrl == null && widget.item?.imageUrl != null) {
+      if (!isNew && _newImage == null && _imageUrl == null && widget.item?.imageUrl != null) {
         await widget.repo.itemRef(id).update({'imageUrl': null}).timeout(const Duration(seconds: 20));
       }
       if (mounted) Navigator.pop(context, true);
@@ -1186,7 +1174,7 @@ class _MenuItemEditorScreenState extends State<MenuItemEditorScreen> {
                   : _newImage != null
                   ? Image.memory(_newImage!, fit: BoxFit.cover)
                   : _imageUrl != null
-                      ? Image.network(_imageUrl!, fit: BoxFit.cover, errorBuilder: (_, _, _) => const Icon(Icons.broken_image))
+                      ? menuPhoto(_imageUrl!, fallback: const Icon(Icons.broken_image))
                       : Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [

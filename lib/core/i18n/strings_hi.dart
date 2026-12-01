@@ -210,6 +210,7 @@ const Map<String, String> kHi = {
   'Could not start BrandLift POS': 'BrandLift POS शुरू नहीं हो सका',
   'Could not update the order. Please check your connection.': 'ऑर्डर अपडेट नहीं हो सका। कृपया कनेक्शन जाँचें।',
   'Could not update. Please check your connection.': 'अपडेट नहीं हो सका। कृपया कनेक्शन जाँचें।',
+  'Could not use this photo. Please try a different one.': 'इस फ़ोटो का उपयोग नहीं हो सका। कृपया दूसरी फ़ोटो आज़माएँ।',
   'Could not {0}. ': '{0} नहीं हो सका। ',
   'Counter flyer': 'काउंटर फ़्लायर',
   'Counter flyer (print)': 'काउंटर फ़्लायर (प्रिंट)',

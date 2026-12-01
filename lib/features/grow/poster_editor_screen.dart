@@ -18,6 +18,7 @@ import 'poster_canvas.dart';
 import 'poster_models.dart';
 import 'poster_store.dart';
 import 'package:pos_app/core/i18n/tr.dart';
+import '../menu/menu_photo.dart';
 
 /// Menu photos downloaded for posters, kept for this session only.
 class PosterPhotos {
@@ -27,7 +28,7 @@ class PosterPhotos {
   /// Tests can replace the downloader.
   static Future<Uint8List?> Function(String url) fetch = fetchBytes;
 
-  static Future<Uint8List?> of(String url) => _cache.putIfAbsent(url, () => fetch(url));
+  static Future<Uint8List?> of(String url) => _cache.putIfAbsent(url, () async => isInlinePhoto(url) ? inlinePhotoBytes(url) : await fetch(url));
 
   static void clear() => _cache.clear();
 }

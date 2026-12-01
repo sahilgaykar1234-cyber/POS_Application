@@ -210,6 +210,7 @@ const Map<String, String> kGu = {
   'Could not start BrandLift POS': 'BrandLift POS શરૂ થઈ શક્યું નહીં',
   'Could not update the order. Please check your connection.': 'ઓર્ડર અપડેટ થઈ શક્યો નહીં. કૃપા કરીને કનેક્શન તપાસો.',
   'Could not update. Please check your connection.': 'અપડેટ થઈ શક્યું નહીં. કૃપા કરીને કનેક્શન તપાસો.',
+  'Could not use this photo. Please try a different one.': 'આ ફોટો વાપરી ન શકાયો. કૃપા કરીને બીજો ફોટો અજમાવો.',
   'Could not {0}. ': '{0} થઈ શક્યું નહીં. ',
   'Counter flyer': 'કાઉન્ટર ફ્લાયર',
   'Counter flyer (print)': 'કાઉન્ટર ફ્લાયર (પ્રિન્ટ)',
