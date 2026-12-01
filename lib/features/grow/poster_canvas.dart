@@ -524,7 +524,8 @@ class _StarburstPainter extends CustomPainter {
       i == 0 ? path.moveTo(o.dx, o.dy) : path.lineTo(o.dx, o.dy);
     }
     path.close();
-    canvas.drawShadow(path, const Color(0xFF000000), 14, false);
+    // Flat offset shadow (drawShadow is slow to capture as a PNG).
+    canvas.drawPath(path.shift(Offset(0, size.shortestSide * 0.04)), Paint()..color = const Color(0x33000000));
     canvas.drawPath(path, Paint()..color = fill);
     canvas.drawCircle(c, inner * 0.84, Paint()
       ..color = stroke.withValues(alpha: 0.9)
