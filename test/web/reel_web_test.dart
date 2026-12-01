@@ -46,8 +46,18 @@ void main() {
     expect(v!.mimeType, startsWith('video/'));
     expect(v.bytes.length, greaterThan(20 * 1024));
     expect(progress.last, closeTo(1, 0.05));
+    // A real player must read the full length (WhatsApp showed 0:01 when
+    // the file said duration 0).
+    final video = web.document.createElement('video') as web.HTMLVideoElement..muted = true;
+    final loaded = Completer<void>();
+    video.onloadedmetadata = ((web.Event _) => loaded.complete()).toJS;
+    video.src = web.URL.createObjectURL(web.Blob([v.bytes.toJS].toJS, web.BlobPropertyBag(type: v.mimeType)));
+    await loaded.future.timeout(const Duration(seconds: 20));
+    expect(v.mimeType, 'video/mp4');
+    expect(video.duration, closeTo(ReelScript.seconds, 0.3));
+    expect(video.videoWidth, ReelScript.width);
     // ignore: avoid_print
-    print('reel: ${v.mimeType}, ${(v.bytes.length / 1024).round()} KB');
+    print('reel: ${v.mimeType}, ${(v.bytes.length / 1024).round()} KB, ${video.duration}s');
   }, timeout: const Timeout(Duration(minutes: 4)));
 
   test('every style and language draws every moment without errors', () async {
