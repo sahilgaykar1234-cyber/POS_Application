@@ -342,6 +342,11 @@ class _Facts extends StatelessWidget {
         fact(r.isTakeaway && r.tableNo.isEmpty ? tr('Order :') : tr('Table :'), r.whereLabel),
         fact(tr('Name :'), r.customerName),
         fact(tr('Items'), tr('{0} item{1} · {2}', [r.itemCount, r.itemCount == 1 ? '' : 's', summary])),
+        if (r.discount > 0)
+          fact(
+            tr('Discount'),
+            [if (r.discountKind.isNotEmpty) r.discountKind, '−${receiptMoney(r.discount, always2: true)}', tr('on {0}', [receiptMoney(r.subtotal, always2: true)])].join(' · '),
+          ),
         fact(tr('Order status'), r.statusLabel),
         if (r.isCancelled && r.voidReason.isNotEmpty) fact(tr('Cancel reason'), r.voidReason),
         if (r.cashReceived != null)

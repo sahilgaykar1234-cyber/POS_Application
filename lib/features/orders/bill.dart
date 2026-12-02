@@ -88,3 +88,23 @@ PaymentMethod? methodFromStatus(String? s) => switch (s) {
       'paid_card' => PaymentMethod.card,
       _ => null,
     };
+
+/// Receipt label that says what the discount was: "Discount (20%)" for a
+/// percent discount, "Discount (Flat ₹50)" for an amount. Bills stay English.
+String discountLabelOf(Map<String, dynamic> order) {
+  final kind = discountKindOf(order);
+  return kind.isEmpty ? 'Discount' : 'Discount ($kind)';
+}
+
+/// What the discount was, short: "20%", "Flat ₹50", or '' when unknown
+/// (old bills saved only the amount).
+String discountKindOf(Map<String, dynamic> order) {
+  final v = order['discountValue'];
+  final value = v is num ? v.toDouble() : 0.0;
+  String num2(double x) => x == x.roundToDouble() ? x.toInt().toString() : x.toStringAsFixed(2).replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '');
+  return switch (Bill.parseType(order['discountType'])) {
+    DiscountType.percent when value > 0 => '${num2(value)}%',
+    DiscountType.amount when value > 0 => 'Flat ₹${num2(value)}',
+    _ => '',
+  };
+}

@@ -103,6 +103,8 @@ void main() {
       expect(formatCustomerDisplayName('Rahul', '4'), 'Rahul (Table 4)');
       expect(formatCustomerDisplayName('Rahul (Table 4)', 'Table 4'), 'Rahul (Table 4)');
       expect(formatCustomerDisplayName('', '4'), 'Table 4');
+      expect(formatCustomerDisplayName('Table 1', '1'), 'Table 1');
+      expect(formatCustomerDisplayName('Table 1 (Table 1)', 'Table 1'), 'Table 1');
       expect(formatCustomerDisplayName('', null), 'Counter Customer');
     });
 

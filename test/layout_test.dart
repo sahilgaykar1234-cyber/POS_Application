@@ -265,11 +265,15 @@ void main() {
       await t.tap(find.text('open'));
       await t.pumpAndSettle();
       expect(find.text('Settle bill'), findsOneWidget);
-      // Choose a % discount and cash: totals must update without overflow.
-      await t.tap(find.text('%'));
+      // The discount is not edited in the payment form any more: its link
+      // opens the discount sheet, whose preview must fit every size.
+      await t.ensureVisible(find.byKey(const Key('settle-discount')));
+      await t.tap(find.byKey(const Key('settle-discount')));
       await t.pumpAndSettle();
-      await t.enterText(find.byType(TextField).first, '10');
+      expect(find.text('Add discount'), findsWidgets);
+      await t.enterText(find.byKey(const Key('discount-value')), '10');
       await t.pumpAndSettle();
+      expect(find.text('New total'), findsOneWidget);
       expect(t.takeException(), isNull);
     });
 
@@ -283,6 +287,26 @@ void main() {
       await t.tap(find.text('open'));
       await t.pumpAndSettle();
       expect(find.text('Settle bill'), findsOneWidget);
+      expect(find.byKey(const Key('details-customer')), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('Order details · paid: no second payment step · ${s.key}', (t) async {
+      final paid = orders().firstWhere((o) => o.isPaid && o.isActive);
+      await pumpAt(
+        t,
+        s.value,
+        Builder(builder: (ctx) => TextButton(onPressed: () => showOrderDetailsSheet(ctx, paid, settings, canDelete: true), child: const Text('open'))),
+        AppTheme.light(),
+      );
+      await t.tap(find.text('open'));
+      await t.pumpAndSettle();
+      expect(find.text('Settle bill'), findsNothing);
+      expect(find.byKey(const Key('details-close-paid')), findsOneWidget);
+      expect(find.text('Change payment'), findsOneWidget);
+      expect(find.text('Free table only'), findsNothing);
+      // Title is the table once – not "Table 9 (Table 9)".
+      expect(find.text('Table 9 (Table 9)'), findsNothing);
       expect(t.takeException(), isNull);
     });
   }
@@ -434,7 +458,16 @@ void main() {
       final del = find.byWidgetPredicate((w) => keyStarts(w, 'recent-delete-'), skipOffstage: false).first;
       await t.scrollUntilVisible(del, 300, scrollable: find.byType(Scrollable).first);
       await t.pumpAndSettle();
-      expect(find.byWidgetPredicate((w) => keyStarts(w, 'recent-edit-')), findsWidgets);
+      final edit = find.byWidgetPredicate((w) => keyStarts(w, 'recent-edit-'));
+      expect(edit, findsWidgets);
+      // Edit menu: customer, discount and items, all from the dashboard.
+      await t.tap(edit.first);
+      await t.pumpAndSettle();
+      expect(find.text('Customer details'), findsOneWidget);
+      expect(find.textContaining('discount'), findsOneWidget);
+      expect(find.text('Edit items'), findsOneWidget);
+      await t.tapAt(const Offset(2, 2)); // close the menu
+      await t.pumpAndSettle();
       await t.tap(del);
       await t.pumpAndSettle();
       expect(find.textContaining('Cancel bill'), findsWidgets);

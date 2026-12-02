@@ -9,12 +9,15 @@ import '../pos/print_helper.dart';
 import '../settings/business_settings.dart';
 import 'bill.dart';
 import '../receipt/bill_view.dart';
+import 'discount_sheet.dart';
 import 'order_model.dart';
 import 'order_service.dart';
 import 'package:pos_app/core/i18n/tr.dart';
 
-/// Billing & checkout: discount, payment method, cash received / change,
-/// then "Mark paid" or "Paid & free table" (shows the receipt).
+/// Checkout: payment method, cash received / change, then "Mark paid" or
+/// "Paid & free table" (shows the receipt). The discount is not part of the
+/// payment: it is managed on the order (discount_sheet.dart) and only shown
+/// here, with a shortcut to change it.
 Future<void> showSettleBillSheet(BuildContext context, PosOrder order, BusinessSettings settings) {
   return showModalBottomSheet<void>(
     context: context,
@@ -36,10 +39,8 @@ class _SettleSheet extends StatefulWidget {
 }
 
 class _SettleSheetState extends State<_SettleSheet> {
-  late DiscountType _dType = Bill.parseType(widget.order.data['discountType']);
-  late final _dValue = TextEditingController(
-    text: _dType == DiscountType.none ? '' : formatPrice(((widget.order.data['discountValue'] ?? 0) as num).toDouble()),
-  );
+  /// The order as last saved (the discount can be changed from here).
+  late PosOrder _order = widget.order;
   late PaymentMethod _method = methodFromStatus(widget.order.paymentStatus) ?? PaymentMethod.cash;
   final _cash = TextEditingController();
   bool _busy = false;
@@ -51,27 +52,33 @@ class _SettleSheetState extends State<_SettleSheet> {
 
   @override
   void dispose() {
-    _dValue.dispose();
     _cash.dispose();
     super.dispose();
   }
 
-  double get _gstPct => ((widget.order.data['gstPercentage'] ?? 5) as num).toDouble();
+  double get _gstPct => ((_order.data['gstPercentage'] ?? 5) as num).toDouble();
+  DiscountType get _dType => Bill.parseType(_order.data['discountType']);
+  double get _dValue => ((_order.data['discountValue'] ?? 0) as num).toDouble();
 
   Bill get _bill => Bill.compute(
-        items: widget.order.items,
-        gstEnabled: widget.order.hasGst,
+        items: _order.items,
+        gstEnabled: _order.hasGst,
         gstPercent: _gstPct,
         discountType: _dType,
-        discountValue: double.tryParse(_dValue.text.trim()) ?? 0,
+        discountValue: _dValue,
       );
+
+  Future<void> _editDiscount() async {
+    final saved = await showDiscountSheet(context, _order);
+    if (saved != null && mounted) setState(() => _order = saved);
+  }
 
   double? get _cashReceived => double.tryParse(_cash.text.trim());
 
   Map<String, dynamic> _draftWithDiscount() {
     final b = _bill;
     return {
-      ...widget.order.data,
+      ..._order.data,
       'subtotal': b.subtotal,
       'totalPrice': b.total,
       'discountGiven': b.discount,
@@ -87,10 +94,8 @@ class _SettleSheetState extends State<_SettleSheet> {
     setState(() => _busy = true);
     try {
       final data = await OrderService.instance.settle(
-        order: widget.order,
+        order: _order,
         method: _method,
-        discountType: (double.tryParse(_dValue.text.trim()) ?? 0) > 0 ? _dType : DiscountType.none,
-        discountValue: double.tryParse(_dValue.text.trim()) ?? 0,
         cashReceived: _cashReceived,
         complete: complete,
         assignBillNumber: widget.settings.autoGenBillNumber,
@@ -127,11 +132,11 @@ class _SettleSheetState extends State<_SettleSheet> {
           children: [
             Row(
               children: [
-                Expanded(child: Text(tr('Settle bill'), style: context.text.headlineSmall)),
-                Text(widget.order.billNo, style: TextStyle(color: p.inkSubtle, fontWeight: FontWeight.w600)),
+                Expanded(child: Text(_order.isPaid ? tr('Change payment') : tr('Settle bill'), style: context.text.headlineSmall)),
+                Text(_order.billNo, style: TextStyle(color: p.inkSubtle, fontWeight: FontWeight.w600)),
               ],
             ),
-            Text(widget.order.displayName, style: TextStyle(color: p.inkSubtle)),
+            Text(_order.displayName, style: TextStyle(color: p.inkSubtle)),
             const SizedBox(height: Space.lg),
 
             // Items summary
@@ -140,7 +145,7 @@ class _SettleSheetState extends State<_SettleSheet> {
               decoration: BoxDecoration(color: p.surfaceAlt, borderRadius: Radii.cardR),
               child: Column(
                 children: [
-                  for (final it in widget.order.items)
+                  for (final it in _order.items)
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 3),
                       child: Row(
@@ -162,53 +167,6 @@ class _SettleSheetState extends State<_SettleSheet> {
                 ],
               ),
             ),
-            const SizedBox(height: Space.lg),
-
-            // Discount
-            Text(tr('Discount'), style: context.text.titleSmall),
-            const SizedBox(height: Space.sm),
-            Row(
-              children: [
-                SegmentedButton<DiscountType>(
-                  segments: [
-                    ButtonSegment(value: DiscountType.none, label: Text(tr('None'))),
-                    ButtonSegment(value: DiscountType.percent, label: Text('%')),
-                    ButtonSegment(value: DiscountType.amount, label: Text('₹')),
-                  ],
-                  selected: {_dType},
-                  showSelectedIcon: false,
-                  onSelectionChanged: (s) => setState(() {
-                    _dType = s.first;
-                    if (_dType == DiscountType.none) _dValue.clear();
-                  }),
-                ),
-                const SizedBox(width: Space.md),
-                if (_dType != DiscountType.none)
-                  Expanded(
-                    child: TextField(
-                      controller: _dValue,
-                      autofocus: true,
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
-                      decoration: InputDecoration(
-                        hintText: _dType == DiscountType.percent ? tr('e.g. 10') : tr('e.g. 50'),
-                        suffixText: _dType == DiscountType.percent ? '%' : '₹',
-                      ),
-                      onChanged: (_) => setState(() {}),
-                    ),
-                  ),
-              ],
-            ),
-            if (_dType == DiscountType.percent) ...[
-              const SizedBox(height: Space.sm),
-              Wrap(
-                spacing: Space.sm,
-                children: [
-                  for (final v in [5, 10, 15, 20])
-                    ActionChip(label: Text('$v%'), onPressed: () => setState(() => _dValue.text = '$v')),
-                ],
-              ),
-            ],
             const SizedBox(height: Space.lg),
 
             // Grow: which offer brought this bill.
@@ -316,7 +274,31 @@ class _SettleSheetState extends State<_SettleSheet> {
               child: Column(
                 children: [
                   _row(tr('Subtotal'), Fmt.money(b.subtotal)),
-                  if (b.discount > 0) _row(tr('Discount'), '− ₹${b.discount.toStringAsFixed(2)}', color: p.primaryHover),
+                  // The discount belongs to the order: shown here, changed in
+                  // its own sheet (also reachable from the order).
+                  InkWell(
+                    key: const Key('settle-discount'),
+                    borderRadius: Radii.controlR,
+                    onTap: _busy ? null : _editDiscount,
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Row(
+                        children: [
+                          Text(
+                            b.discount > 0
+                                ? (_dType == DiscountType.percent ? tr('Discount ({0}%)', [formatPrice(_dValue)]) : tr('Discount'))
+                                : tr('Add discount'),
+                            style: TextStyle(color: b.discount > 0 ? p.success : p.primaryHover, fontWeight: FontWeight.w600),
+                          ),
+                          const SizedBox(width: Space.xs),
+                          Icon(b.discount > 0 ? Icons.edit_outlined : Icons.local_offer_outlined, size: 14, color: b.discount > 0 ? p.success : p.primaryHover),
+                          const Spacer(),
+                          if (b.discount > 0)
+                            Text('− ${Fmt.money(b.discount)}', style: TextStyle(color: p.success, fontWeight: FontWeight.w600, fontFeatures: const [FontFeature.tabularFigures()])),
+                        ],
+                      ),
+                    ),
+                  ),
                   if (b.gstEnabled) _row(tr('GST {0}%', [formatPrice(b.gstPercent)]), '₹${b.gst.toStringAsFixed(2)}'),
                   const Divider(height: Space.lg),
                   Row(

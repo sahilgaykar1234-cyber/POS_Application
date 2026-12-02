@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../grow/bill_promo.dart';
+import 'bill.dart' show discountLabelOf;
 import 'bill_numbers.dart';
 
 /// Sending a bill on WhatsApp the free way: we open WhatsApp (app or web)
@@ -59,7 +60,7 @@ String buildWhatsAppBill({
   }
   b.writeln();
   b.writeln('Subtotal: ${_money(subtotal)}');
-  if (discount > 0) b.writeln('Discount: -${_money(discount)}');
+  if (discount > 0) b.writeln('${discountLabelOf(order)}: -${_money(discount)}');
   if (gst > 0) b.writeln('GST${gstPct != null ? ' $gstPct%' : ''}: ${_money(gst)}');
   b.writeln('*Total: ${_money(total)}*');
   if (paidVia.isNotEmpty) b.writeln('Paid via $paidVia');

@@ -1,6 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pos_app/features/orders/bill.dart' show discountLabelOf;
 import 'package:pos_app/features/orders/order_model.dart';
+import 'package:pos_app/features/orders/whatsapp_bill.dart';
 import 'package:pos_app/features/orders/orders_filter.dart';
 import 'package:pos_app/features/receipt/receipt_data.dart';
 import 'package:pos_app/features/receipt/receipt_html.dart';
@@ -85,6 +87,26 @@ void main() {
       expect(receiptMoney(1234567.5, always2: true), '₹12,34,567.50');
       expect(receiptMoney(240), '₹240');
       expect(receiptDate(DateTime(2026, 11, 12, 0, 5)), '12 Nov 2026, 12:05 AM');
+    });
+  });
+
+  group('discount label says what the discount was', () {
+    test('percent, flat amount, and old bills without a type', () {
+      expect(discountLabelOf({'discountType': 'percent', 'discountValue': 20}), 'Discount (20%)');
+      expect(discountLabelOf({'discountType': 'percent', 'discountValue': 12.5}), 'Discount (12.5%)');
+      expect(discountLabelOf({'discountType': 'amount', 'discountValue': 50}), 'Discount (Flat ₹50)');
+      expect(discountLabelOf({'discountGiven': 50}), 'Discount');
+    });
+
+
+    test('on the receipt, the print and the WhatsApp bill', () {
+      final o = paidOrder()
+        ..['discountType'] = 'percent'
+        ..['discountValue'] = 10;
+      final r = ReceiptData.from(o, 'x', settings);
+      expect(r.discountLabel, 'Discount (10%)');
+      expect(receiptHtml(r, PaperSize.thermal80), contains('Discount (10%)'));
+      expect(buildWhatsAppBill(order: o, orderId: 'x', settings: settings), contains('Discount (10%): -'));
     });
   });
 

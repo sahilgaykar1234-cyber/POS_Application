@@ -128,7 +128,7 @@ class ReceiptView extends StatelessWidget {
 
             // Totals
             row('Subtotal', receiptMoney(r.subtotal, always2: true)),
-            if (r.discount > 0) row('Discount', '−${receiptMoney(r.discount, always2: true)}', color: const Color(0xFFB45309)),
+            if (r.discount > 0) row(r.discountLabel, '−${receiptMoney(r.discount, always2: true)}', color: const Color(0xFFB45309)),
             if (r.hasGst) ...[
               row('CGST ${_pct((r.gstPercent ?? 0) / 2)}%', receiptMoney(r.cgst, always2: true)),
               row('SGST ${_pct((r.gstPercent ?? 0) / 2)}%', receiptMoney(r.sgst, always2: true)),

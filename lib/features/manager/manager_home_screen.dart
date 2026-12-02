@@ -7,8 +7,9 @@ import '../../core/utils/formatters.dart';
 import '../../core/utils/business_day.dart';
 import '../../core/widgets/day_change.dart';
 import '../../core/widgets/ui.dart';
-import '../menu/menu_models.dart' show formatPrice;
 import '../orders/bill.dart';
+import '../orders/customer_edit_sheet.dart';
+import '../orders/discount_sheet.dart';
 import '../orders/order_details_sheet.dart';
 import '../orders/order_model.dart';
 import '../orders/order_service.dart';
@@ -162,6 +163,8 @@ class _ManagerHomeScreenState extends State<ManagerHomeScreen> {
                         onWhatsApp: () => shareSavedBillOnWhatsApp(context, order: recent[i].data, orderId: recent[i].id, settings: settings.receiptSettings),
                         // A cancelled bill is final: no edit, no second cancel.
                         onEdit: recent[i].isCancelled ? null : () => _edit(recent[i]),
+                        onCustomer: recent[i].isCancelled ? null : () => showEditCustomerSheet(context, recent[i]),
+                        onDiscount: recent[i].isCancelled ? null : () => showDiscountSheet(context, recent[i]),
                         onDelete: recent[i].isCancelled ? null : () => _delete(recent[i]),
                       ),
                     ],
@@ -580,12 +583,25 @@ class _PaymentSplit extends StatelessWidget {
 
 /// One bill in "Recent bills": header + every item with qty, size and price.
 class _RecentBill extends StatelessWidget {
-  const _RecentBill({required this.order, this.onTap, this.onPrint, this.onWhatsApp, this.onEdit, this.onDelete});
+  const _RecentBill({
+    required this.order,
+    this.onTap,
+    this.onPrint,
+    this.onWhatsApp,
+    this.onEdit,
+    this.onCustomer,
+    this.onDiscount,
+    this.onDelete,
+  });
   final PosOrder order;
   final VoidCallback? onTap;
   final VoidCallback? onPrint;
   final VoidCallback? onWhatsApp;
+
+  /// Edit menu: the items, the customer, the discount.
   final VoidCallback? onEdit;
+  final VoidCallback? onCustomer;
+  final VoidCallback? onDiscount;
   final VoidCallback? onDelete;
 
   @override
@@ -610,11 +626,7 @@ class _RecentBill extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         MoneyText(o.totalPrice, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-        if (o.discount > 0 || o.gstAmount > 0)
-          Text(
-            [if (o.discount > 0) tr('−₹{0} off', [formatPrice(o.discount)]), if (o.gstAmount > 0) tr('incl. GST')].join(' · '),
-            style: TextStyle(color: p.inkSubtle, fontSize: 11),
-          ),
+        if (o.gstAmount > 0) Text(tr('incl. GST'), style: TextStyle(color: p.inkSubtle, fontSize: 11)),
       ],
     );
     final actions = Row(mainAxisSize: MainAxisSize.min, children: [
@@ -635,12 +647,35 @@ class _RecentBill extends StatelessWidget {
           icon: const Icon(Icons.chat_outlined, size: 19, color: Color(0xFF128C4A)),
         ),
       if (onEdit != null)
-        IconButton(
+        PopupMenuButton<String>(
           key: Key('recent-edit-${o.id}'),
           tooltip: tr('Edit bill'),
-          visualDensity: VisualDensity.compact,
-          onPressed: onEdit,
           icon: Icon(Icons.edit_outlined, size: 19, color: p.inkMuted),
+          style: IconButton.styleFrom(visualDensity: VisualDensity.compact),
+          onSelected: (v) => switch (v) {
+            'customer' => onCustomer?.call(),
+            'discount' => onDiscount?.call(),
+            _ => onEdit?.call(),
+          },
+          itemBuilder: (_) => [
+            if (onCustomer != null)
+              PopupMenuItem(
+                value: 'customer',
+                child: ListTile(leading: const Icon(Icons.person_outline_rounded), title: Text(tr('Customer details'))),
+              ),
+            if (onDiscount != null)
+              PopupMenuItem(
+                value: 'discount',
+                child: ListTile(
+                  leading: const Icon(Icons.local_offer_outlined),
+                  title: Text(o.discount > 0 ? tr('Edit discount') : tr('Add discount')),
+                ),
+              ),
+            PopupMenuItem(
+              value: 'items',
+              child: ListTile(leading: const Icon(Icons.edit_outlined), title: Text(tr('Edit items'))),
+            ),
+          ],
         ),
       if (onDelete != null)
         IconButton(

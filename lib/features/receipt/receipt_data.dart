@@ -1,3 +1,4 @@
+import '../orders/bill.dart' show discountLabelOf, discountKindOf;
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../grow/bill_promo.dart';
@@ -33,6 +34,8 @@ class ReceiptData {
     required this.lines,
     required this.subtotal,
     required this.discount,
+    required this.discountLabel,
+    required this.discountKind,
     required this.gstPercent,
     required this.gst,
     required this.total,
@@ -84,6 +87,12 @@ class ReceiptData {
   // Money (as saved).
   final double subtotal;
   final double discount;
+
+  /// "Discount (20%)" / "Discount (Flat ₹50)" – what the discount was.
+  final String discountLabel;
+
+  /// "20%" / "Flat ₹50" ('' on old bills that saved only the amount).
+  final String discountKind;
   final double? gstPercent; // null = no GST on this bill
   final double gst;
   final double total;
@@ -192,6 +201,8 @@ class ReceiptData {
       lines: lines,
       subtotal: subtotal,
       discount: discount,
+      discountLabel: discountLabelOf(order),
+      discountKind: discountKindOf(order),
       gstPercent: hasGst ? (nOrNull(order['gstPercentage']) ?? 0) : null,
       gst: gst,
       total: total,

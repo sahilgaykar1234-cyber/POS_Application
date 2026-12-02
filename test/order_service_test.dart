@@ -134,6 +134,90 @@ void main() {
     });
   });
 
+  group('discount lives on the order (add / edit / remove any time)', () {
+    test('add, change and remove before payment', () async {
+      final a = await place();
+      var data = await svc.setDiscount(await load(a.id), type: DiscountType.percent, value: 10);
+      expect(data['totalPrice'], 180);
+      expect((await load(a.id)).data['discountGiven'], 20);
+
+      data = await svc.setDiscount(await load(a.id), type: DiscountType.amount, value: 50);
+      expect(data['totalPrice'], 150);
+      final changed = await load(a.id);
+      expect(changed.data['discountType'], 'amount');
+      expect(changed.discount, 50);
+
+      data = await svc.setDiscount(changed, type: DiscountType.none, value: 0);
+      expect(data['totalPrice'], 200);
+      final removed = await load(a.id);
+      expect(removed.totalPrice, 200);
+      for (final k in ['discountType', 'discountValue', 'discountGiven']) {
+        expect(removed.data.containsKey(k), isFalse, reason: k);
+      }
+    });
+
+    test('paying keeps the discount set on the order', () async {
+      final a = await place();
+      await svc.setDiscount(await load(a.id), type: DiscountType.amount, value: 20);
+      final data = await svc.settle(order: await load(a.id), method: PaymentMethod.cash, cashReceived: 200, complete: false);
+      expect(data['totalPrice'], 180);
+      expect(data['changeReturned'], 20);
+      expect((await load(a.id)).data['discountGiven'], 20);
+    });
+
+    test('a wrong discount can be fixed after payment (change recomputed)', () async {
+      final a = await place();
+      await svc.setDiscount(await load(a.id), type: DiscountType.amount, value: 50);
+      await svc.settle(order: await load(a.id), method: PaymentMethod.cash, cashReceived: 200, complete: false);
+      await svc.setDiscount(await load(a.id), type: DiscountType.amount, value: 20);
+      final fixed = await load(a.id);
+      expect(fixed.isPaid, isTrue);
+      expect(fixed.totalPrice, 180);
+      expect(fixed.data['changeReturned'], 20);
+    });
+
+    test('adding items keeps the discount (10% of the new subtotal)', () async {
+      final a = await place();
+      await svc.setDiscount(await load(a.id), type: DiscountType.percent, value: 10);
+      await svc.saveOrder(
+        existing: await load(a.id),
+        tableNo: '1',
+        rawName: 'Sahil',
+        rawPhone: '',
+        orderType: 'Dine-In',
+        note: '',
+        cart: [
+          {'name': 'Margherita', 'price': 200, 'size': 'Regular', 'qty': 2, 'isDone': false},
+        ],
+        gstEnabled: false,
+        gstPercent: 5,
+      );
+      final o = await load(a.id);
+      expect(o.subtotal, 400);
+      expect(o.discount, 40);
+      expect(o.totalPrice, 360);
+    });
+  });
+
+  group('customer details', () {
+    test('name and mobile change without touching items or totals', () async {
+      final a = await place();
+      await svc.setDiscount(await load(a.id), type: DiscountType.amount, value: 20);
+      await svc.updateCustomer(await load(a.id), name: 'Priya', phone: '98250 00001');
+      final o = await load(a.id);
+      expect(o.customerName, 'Priya (Table 1)');
+      expect(o.customerPhone, '9825000001');
+      expect(o.totalPrice, 180);
+      expect(o.items.length, 1);
+    });
+
+    test('takeaway: the name has no table', () async {
+      final a = await place(table: '', type: 'Takeaway');
+      await svc.updateCustomer(await load(a.id), name: 'Rahul', phone: '');
+      expect((await load(a.id)).customerName, 'Rahul');
+    });
+  });
+
   group('cancel (void) instead of delete', () {
     test('a cancelled bill keeps its number; the next bill never reuses it', () async {
       await place();

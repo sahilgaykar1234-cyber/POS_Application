@@ -102,6 +102,9 @@ String formatCustomerDisplayName(String rawName, String? tableNo) {
   var t = (tableNo ?? '').trim();
   if (t.isNotEmpty && !t.toLowerCase().startsWith('table')) t = 'Table $t';
 
+  // No real name (the table was typed as the name): "Table 1", not
+  // "Table 1 (Table 1)".
+  if (clean.isNotEmpty && t.isNotEmpty && clean.toLowerCase() == t.toLowerCase()) return t;
   if (clean.isNotEmpty && t.isNotEmpty) return '$clean ($t)';
   if (clean.isNotEmpty) return clean;
   if (t.isNotEmpty) return t;

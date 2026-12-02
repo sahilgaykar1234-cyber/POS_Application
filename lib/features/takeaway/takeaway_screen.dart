@@ -7,6 +7,8 @@ import '../../core/theme/tokens.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/day_change.dart';
 import '../../core/widgets/ui.dart';
+import '../orders/customer_edit_sheet.dart';
+import '../orders/discount_sheet.dart';
 import '../orders/order_model.dart';
 import '../receipt/bill_view.dart';
 import '../orders/order_service.dart';
@@ -778,6 +780,10 @@ class _TakeawayCard extends StatelessWidget {
                                 PosScreen(editing: o, standalone: true),
                           ),
                         );
+                      case 'customer':
+                        await showEditCustomerSheet(context, o);
+                      case 'discount':
+                        await showDiscountSheet(context, o);
                       case 'print':
                         printBill(
                           context,
@@ -798,6 +804,16 @@ class _TakeawayCard extends StatelessWidget {
                   },
                   itemBuilder: (_) => [
                     PopupMenuItem(value: 'add', child: Text(tr('Add items'))),
+                    PopupMenuItem(
+                      value: 'customer',
+                      child: Text(tr('Customer details')),
+                    ),
+                    PopupMenuItem(
+                      value: 'discount',
+                      child: Text(
+                        o.discount > 0 ? tr('Edit discount') : tr('Add discount'),
+                      ),
+                    ),
                     PopupMenuItem(
                       value: 'print',
                       child: Text(tr('Print bill / token')),

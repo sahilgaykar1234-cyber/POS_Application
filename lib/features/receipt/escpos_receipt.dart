@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import '../grow/bill_promo.dart';
+import '../orders/bill.dart' show discountLabelOf;
 import '../orders/bill_numbers.dart';
 
 /// The receipt as ESC/POS bytes for a 58 mm thermal printer. Shared by the
@@ -335,7 +336,7 @@ class EscPosReceipt {
 
     _lr('Subtotal:', _money(subtotal));
     if (discount > 0) {
-      _lr('Discount:', '-${_money(discount)}');
+      _lr('${discountLabelOf(order).replaceAll('₹', 'Rs ')}:', '-${_money(discount)}');
     }
     if (showGst) {
       _lr('GST ($gstPct%):', _money(taxAmount));

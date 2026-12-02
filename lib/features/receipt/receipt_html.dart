@@ -93,7 +93,7 @@ hr { border: 0; border-top: 1px dashed #000; margin: 6px 0; }
 
   // Totals
   b.write(row('Subtotal', receiptMoney(r.subtotal, always2: true)));
-  if (r.discount > 0) b.write(row('Discount', '−${receiptMoney(r.discount, always2: true)}'));
+  if (r.discount > 0) b.write(row(r.discountLabel, '−${receiptMoney(r.discount, always2: true)}'));
   if (r.hasGst) {
     final half = (r.gstPercent ?? 0) / 2;
     String pct(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1);

@@ -8,6 +8,8 @@ import '../pos/pos_screen.dart';
 import '../receipt/bill_view.dart';
 import '../receipt/receipt_actions.dart';
 import '../settings/business_settings.dart';
+import 'customer_edit_sheet.dart';
+import 'discount_sheet.dart';
 import 'order_model.dart';
 import 'order_service.dart';
 import 'orders_filter.dart';
@@ -171,16 +173,28 @@ class _OrdersScreenState extends State<OrdersScreen> {
         print: () => printSavedBill(context, order: o.data, orderId: o.id, settings: settings.receiptSettings),
         whatsApp: () => shareSavedBillOnWhatsApp(context, order: o.data, orderId: o.id, settings: settings.receiptSettings),
         edit: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PosScreen(editing: o, standalone: true))),
+        customer: () => showEditCustomerSheet(context, o),
+        discount: () => showDiscountSheet(context, o),
         delete: () => showVoidBillDialog(context, o),
       );
 }
 
 class _RowActions {
-  const _RowActions({required this.view, required this.print, required this.whatsApp, required this.edit, required this.delete});
+  const _RowActions({
+    required this.view,
+    required this.print,
+    required this.whatsApp,
+    required this.edit,
+    required this.customer,
+    required this.discount,
+    required this.delete,
+  });
   final VoidCallback view;
   final VoidCallback print;
   final VoidCallback whatsApp;
   final VoidCallback edit;
+  final VoidCallback customer;
+  final VoidCallback discount;
   final VoidCallback delete;
 }
 
@@ -305,7 +319,7 @@ class _TableRow extends StatelessWidget {
     final o = order;
     final (date, time) = _dateTime(o.createdAt);
     final who = [
-      if (o.takeawayName.isNotEmpty && o.takeawayName != 'Walk-in') o.takeawayName,
+      if (editableCustomerName(o).isNotEmpty) editableCustomerName(o),
       if (o.tableNo.isNotEmpty)
         (o.tableNo.toLowerCase().startsWith('table') ? o.tableNo : tr('Table {0}', [o.tableNo]))
       else if (o.tokenNo != null)
@@ -335,7 +349,7 @@ class _TableRow extends StatelessWidget {
           cell(4, MoneyText(o.totalPrice, style: const TextStyle(fontWeight: FontWeight.w700)), right: true),
           cell(5, Padding(padding: const EdgeInsets.only(left: Space.lg), child: _PaymentChip(order: o))),
           cell(6, StatusChip(o.statusLabel)),
-          SizedBox(width: 136, child: _ActionButtons(actions: actions, id: o.id, cancelled: o.isCancelled)),
+          SizedBox(width: 136, child: _ActionButtons(actions: actions, id: o.id, cancelled: o.isCancelled, discount: o.discount > 0)),
         ]),
       ),
     );
@@ -386,7 +400,7 @@ class _OrderCard extends StatelessWidget {
                 const SizedBox(width: 6),
                 StatusChip(o.statusLabel),
                 const Spacer(),
-                _ActionButtons(actions: actions, id: o.id, cancelled: o.isCancelled),
+                _ActionButtons(actions: actions, id: o.id, cancelled: o.isCancelled, discount: o.discount > 0),
               ]),
             ],
           ),
@@ -412,10 +426,13 @@ class _PaymentChip extends StatelessWidget {
 }
 
 class _ActionButtons extends StatelessWidget {
-  const _ActionButtons({required this.actions, required this.id, this.cancelled = false});
+  const _ActionButtons({required this.actions, required this.id, this.cancelled = false, this.discount = false});
   final _RowActions actions;
   final String id;
   final bool cancelled;
+
+  /// The bill has a discount (menu says "Edit discount").
+  final bool discount;
 
   @override
   Widget build(BuildContext context) {
@@ -439,9 +456,22 @@ class _ActionButtons extends StatelessWidget {
           PopupMenuButton<String>(
             tooltip: tr('More'),
             icon: Icon(Icons.more_vert_rounded, size: 20, color: p.inkMuted),
-            onSelected: (v) => v == 'edit' ? actions.edit() : actions.delete(),
+            onSelected: (v) => switch (v) {
+              'customer' => actions.customer(),
+              'discount' => actions.discount(),
+              'edit' => actions.edit(),
+              _ => actions.delete(),
+            },
             itemBuilder: (_) => [
-              PopupMenuItem(value: 'edit', child: ListTile(leading: Icon(Icons.edit_outlined), title: Text(tr('Edit bill')))),
+              PopupMenuItem(
+                value: 'customer',
+                child: ListTile(leading: const Icon(Icons.person_outline_rounded), title: Text(tr('Customer details'))),
+              ),
+              PopupMenuItem(
+                value: 'discount',
+                child: ListTile(leading: const Icon(Icons.local_offer_outlined), title: Text(discount ? tr('Edit discount') : tr('Add discount'))),
+              ),
+              PopupMenuItem(value: 'edit', child: ListTile(leading: Icon(Icons.edit_outlined), title: Text(tr('Edit items')))),
               PopupMenuItem(
                 value: 'delete',
                 child: ListTile(leading: Icon(Icons.cancel_outlined, color: p.danger), title: Text(tr('Cancel bill'), style: TextStyle(color: p.danger))),

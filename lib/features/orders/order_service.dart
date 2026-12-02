@@ -272,6 +272,17 @@ class OrderService {
         billNo: existing.data['billNo'] as String?,
       );
     }
+    // The discount is managed on the order (see [setDiscount]): keep it and
+    // re-apply it to the new items ("10%" stays 10% of the new subtotal).
+    final dType = Bill.parseType(existing.data['discountType']);
+    final dValue = ((existing.data['discountValue'] ?? 0) as num).toDouble();
+    final kept = Bill.compute(
+      items: cart,
+      gstEnabled: gstEnabled,
+      gstPercent: gstPercent,
+      discountType: dType,
+      discountValue: dValue,
+    );
     await _orders.doc(existing.id).update({
       'customerName': displayName,
       'tableNo': tableNo.trim(),
@@ -279,8 +290,8 @@ class OrderService {
       'orderType': orderType,
       'specialRequest': note.trim(),
       'items': items,
-      'totalPrice': bill.total,
-      'subtotal': bill.subtotal,
+      'totalPrice': kept.total,
+      'subtotal': kept.subtotal,
       'hasGst': gstEnabled,
       'gstPercentage': gstPercent,
       // Only new (unsent) items send the order back to the kitchen.
@@ -288,10 +299,10 @@ class OrderService {
       'kitchenStatus': statusAfterEdit(existing.status, hasNewItems: hasAnyNew),
       'hasNewItemsAdded': hasAnyNew,
       'kitchenBatch': hasAnyNew ? nextBatch : existing.kitchenBatch,
-      // Items changed: any earlier discount must be re-applied at settle time.
-      'discountType': FieldValue.delete(),
-      'discountValue': FieldValue.delete(),
-      'discountGiven': FieldValue.delete(),
+      if (kept.discount > 0)
+        'discountGiven': kept.discount
+      else
+        'discountGiven': FieldValue.delete(),
     });
     return (
       id: existing.id,
@@ -489,13 +500,15 @@ class OrderService {
   }
 
   /// Records payment (and optionally completes the order / frees the table).
-  /// Applies the discount and recomputes the total with [Bill.compute].
-  /// Returns the order as saved (for the receipt) without reading it again.
+  /// The discount is managed on the order ([setDiscount]); leave
+  /// [discountType]/[discountValue] null to keep it. The total is recomputed
+  /// with [Bill.compute]. Returns the order as saved (for the receipt)
+  /// without reading it again.
   Future<Map<String, dynamic>> settle({
     required PosOrder order,
     required PaymentMethod method,
-    required DiscountType discountType,
-    required double discountValue,
+    DiscountType? discountType,
+    double? discountValue,
     required double? cashReceived,
     required bool complete,
     bool assignBillNumber = true,
@@ -506,14 +519,16 @@ class OrderService {
     return _patchOrder(order, assignBillNumber: assignBillNumber, (cur) {
       // Consent is only meaningful with a phone number on the bill.
       final optIn = marketingOptIn && (cur['customerPhone'] ?? '').toString().trim().isNotEmpty;
+      final dType = discountType ?? Bill.parseType(cur['discountType']);
+      final dValue = discountValue ?? ((cur['discountValue'] ?? 0) as num).toDouble();
       final bill = Bill.compute(
         items: ((cur['items'] as List?) ?? const []).whereType<Map>().map(
           (e) => Map<String, dynamic>.from(e),
         ),
         gstEnabled: cur['hasGst'] == true,
         gstPercent: ((cur['gstPercentage'] ?? 5) as num).toDouble(),
-        discountType: discountType,
-        discountValue: discountValue,
+        discountType: dType,
+        discountValue: dValue,
       );
       final cash = method == PaymentMethod.cash && cashReceived != null;
       return OrderPatch(
@@ -522,9 +537,8 @@ class OrderService {
           'totalPrice': bill.total,
           'paymentStatus': method.status,
           'paymentMethod': method.name,
-          if (discountType != DiscountType.none)
-            'discountType': discountType.name,
-          if (discountType != DiscountType.none) 'discountValue': discountValue,
+          if (dType != DiscountType.none) 'discountType': dType.name,
+          if (dType != DiscountType.none) 'discountValue': dValue,
           if (bill.discount > 0) 'discountGiven': bill.discount,
           if (cash) 'cashReceived': cashReceived,
           if (cash)
@@ -541,7 +555,7 @@ class OrderService {
         remove: {
           if (offer.isEmpty) 'offerName',
           if (!optIn) 'marketingOptIn',
-          if (discountType == DiscountType.none) ...[
+          if (dType == DiscountType.none) ...[
             'discountType',
             'discountValue',
           ],
@@ -551,6 +565,83 @@ class OrderService {
         serverTime: {'paidAt', if (complete) 'completedAt'},
       );
     });
+  }
+
+  /// Adds, changes or removes ([DiscountType.none]) the order's discount at
+  /// any time – before or after payment – and recomputes the totals. A
+  /// paid-in-cash bill also gets its change recomputed. Every change is
+  /// recorded in the audit log (before → after). Returns the saved fields
+  /// merged into the order, for the screen to show at once.
+  Future<Map<String, dynamic>> setDiscount(
+    PosOrder order, {
+    required DiscountType type,
+    required double value,
+  }) async {
+    final none = type == DiscountType.none || value <= 0;
+    final bill = Bill.compute(
+      items: order.items,
+      gstEnabled: order.hasGst,
+      gstPercent: ((order.data['gstPercentage'] ?? 5) as num).toDouble(),
+      discountType: none ? DiscountType.none : type,
+      discountValue: none ? 0 : value,
+    );
+    final cash = (order.data['cashReceived'] as num?)?.toDouble();
+    final fields = <String, dynamic>{
+      'subtotal': bill.subtotal,
+      'totalPrice': bill.total,
+      if (!none) 'discountType': type.name,
+      if (!none) 'discountValue': value,
+      if (bill.discount > 0) 'discountGiven': bill.discount,
+      if (order.isPaid && cash != null)
+        'changeReturned': (cash - bill.total).clamp(0, double.infinity),
+    };
+    final removed = <String>[
+      if (none) ...['discountType', 'discountValue'],
+      if (bill.discount <= 0) 'discountGiven',
+    ];
+    await _orders.doc(order.id).update({
+      ...fields,
+      for (final k in removed) k: FieldValue.delete(),
+    });
+    unawaited(
+      AuditService.instance.log(
+        'bill.discount',
+        details: {
+          'billNo': order.billNo,
+          'orderId': order.id,
+          'discountBefore': order.discount,
+          'discountAfter': bill.discount,
+          'totalBefore': order.totalPrice,
+          'totalAfter': bill.total,
+          'paid': order.isPaid,
+        },
+      ),
+    );
+    return {
+      for (final e in order.data.entries)
+        if (!removed.contains(e.key)) e.key: e.value,
+      ...fields,
+    };
+  }
+
+  /// Changes the customer's name / mobile on an order (running or closed),
+  /// without touching items, totals or the kitchen. The table stays part of
+  /// the stored name, as when the order was placed.
+  Future<Map<String, dynamic>> updateCustomer(
+    PosOrder order, {
+    required String name,
+    required String phone,
+  }) async {
+    final c = CustomerInput.normalize(name, phone);
+    final fields = <String, dynamic>{
+      'customerName': formatCustomerDisplayName(
+        c.name,
+        order.tableNo.trim().isEmpty ? null : order.tableNo.trim(),
+      ),
+      'customerPhone': c.phone,
+    };
+    await _orders.doc(order.id).update(fields);
+    return {...order.data, ...fields};
   }
 
   /// Frees the table without changing payment (original "Done" action).

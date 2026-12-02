@@ -121,7 +121,7 @@ Future<Uint8List> buildReceiptPdf(ReceiptData r, {ReceiptPdfFonts? fonts}) async
             ),
           dashed(),
           row('Subtotal', money(r.subtotal), labelColor: muted),
-          if (r.discount > 0) row('Discount', '-${money(r.discount)}', labelColor: muted),
+          if (r.discount > 0) row(r.discountLabel, '-${money(r.discount)}', labelColor: muted),
           if (r.hasGst) ...[
             row('CGST ${pct(half)}%', money(r.cgst), labelColor: muted),
             row('SGST ${pct(half)}%', money(r.sgst), labelColor: muted),
